@@ -240,20 +240,26 @@ model Campaign {
   progressPercent   Int       @default(0)
 
   // Stage 1: Idea
-  objective      String?
-  targetAudience String?
-  conceptNotes   String?
-  referenceLinks String[] @default([])
+  workingTitle        String?
+  conceptSummary      String?
+  targetPlatformNotes String?
+  ideaReviewedBy      String?
+  objective           String?
+  targetAudience      String?
+  conceptNotes        String?
+  referenceLinks      String[] @default([])
 
   // Stage 2: Scripting
   finalTopic       String?
   scriptApproved   Boolean @default(false)
   scriptReviewerId String?
+  scriptingData    Json?
 
   // Stage 3: Recording
   recordingDate     DateTime?
   recordingLocation String?
   retakeNotes       String?
+  recordingNotes    String?
 
   // Stage 4: Editing
   editorId            String?
@@ -262,6 +268,7 @@ model Campaign {
   finalAssetApproved  Boolean  @default(false)
   finalAssetUrl       String?
   revisionRequests    String[] @default([])
+  editingRevisions    Json?
 
   // Stage 5: Posting
   scheduledDate     DateTime?
@@ -270,6 +277,9 @@ model Campaign {
   publishedProofUrl String?
   completionDate    DateTime?
   performanceNotes  String?
+  publishingNotes   String?
+  publishChecklist  Json?
+  campaignMetrics   Json?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

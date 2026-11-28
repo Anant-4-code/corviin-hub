@@ -2,7 +2,11 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  Logger,
+  Optional,
+  OnModuleInit,
 } from '@nestjs/common';
+import { PrismaService } from '../../prisma/prisma.service';
 import {
   TaskItem,
   TaskStatus,
@@ -20,13 +24,279 @@ import { WorkspacesService } from '../workspaces/workspaces.service';
 import { ProfilesService } from '../profiles/profiles.service';
 
 @Injectable()
-export class TasksService {
+export class TasksService implements OnModuleInit {
+  private readonly logger = new Logger(TasksService.name);
+  private writeChain: Promise<void> = Promise.resolve();
+
   constructor(
     private readonly workspacesService: WorkspacesService,
     private readonly profilesService: ProfilesService,
+    @Optional() private readonly prisma?: PrismaService,
   ) {}
 
   private tasks: TaskItem[] = [];
+
+  async onModuleInit(): Promise<void> {
+    if (!this.prisma?.getConnectionStatus()) return;
+    try {
+      const rows = await this.prisma.task.findMany({
+        include: {
+          checklist: true,
+          workSessions: true,
+          rescheduleHistory: true,
+          comments: true,
+          attachments: true,
+          activity: true,
+        },
+        orderBy: { createdAt: 'desc' },
+      });
+
+      this.tasks = rows.map((row) => ({
+        id: row.id,
+        workspaceId: row.workspaceId,
+        title: row.title,
+        description: row.description || undefined,
+        status: row.status as TaskStatus,
+        priority: row.priority as TaskPriority,
+        assigneeId: row.assigneeId,
+        assigneeName: row.assigneeName || 'Team Member',
+        creatorId: row.creatorId,
+        creatorName: row.creatorName || 'Acting Profile',
+        plannedStart: row.plannedStart?.toISOString(),
+        deadline: row.deadline.toISOString(),
+        actualStart: row.actualStart?.toISOString(),
+        completedAt: row.completedAt?.toISOString(),
+        completedBy: row.completedBy || undefined,
+        completionNote: row.completionNote || undefined,
+        blockerReason: row.blockerReason || undefined,
+        expectedResolutionDate: row.expectedResolutionDate?.toISOString(),
+        linkedRecord:
+          row.linkedRecordId && row.linkedRecordType
+            ? {
+                id: row.linkedRecordId,
+                title: row.linkedRecordTitle || '',
+                type: row.linkedRecordType as any,
+              }
+            : undefined,
+        checklist: (row.checklist || []).map((c) => ({
+          id: c.id,
+          title: c.title,
+          completed: c.completed,
+        })),
+        workSessions: (row.workSessions || []).map((s) => ({
+          id: s.id,
+          startedAt: s.startedAt.toISOString(),
+          endedAt: s.endedAt?.toISOString(),
+          durationSeconds: s.durationSeconds ?? undefined,
+          actorId: s.actorId,
+          actorName: s.actorName,
+        })),
+        rescheduleHistory: (row.rescheduleHistory || []).map((r) => ({
+          id: r.id,
+          oldDeadline: r.oldDeadline.toISOString(),
+          newDeadline: r.newDeadline.toISOString(),
+          oldPlannedStart: r.oldPlannedStart?.toISOString(),
+          newPlannedStart: r.newPlannedStart?.toISOString(),
+          reason: r.reason,
+          actorId: r.actorId,
+          actorName: r.actorName,
+          timestamp: r.timestamp.toISOString(),
+        })),
+        comments: (row.comments || []).map((c) => ({
+          id: c.id,
+          authorId: c.authorId,
+          authorName: c.authorName,
+          content: c.content,
+          createdAt: c.createdAt.toISOString(),
+        })),
+        attachments: (row.attachments || []).map((a) => ({
+          id: a.id,
+          name: a.name,
+          size: a.size,
+          type: a.type as AttachmentItem['type'],
+          uploadedAt: a.uploadedAt,
+          uploaderName: a.uploaderName,
+        })),
+        activity: (row.activity || []).map((act) => ({
+          id: act.id,
+          action: act.action,
+          actorName: act.actorName,
+          timestamp: act.timestamp.toISOString(),
+          details: act.details || undefined,
+        })),
+        createdAt: row.createdAt.toISOString(),
+        updatedAt: row.updatedAt.toISOString(),
+      }));
+
+      this.logger.log(`Hydrated ${this.tasks.length} tasks from PostgreSQL.`);
+    } catch (err: any) {
+      this.logger.warn(`Failed to hydrate tasks from PostgreSQL: ${err?.message || err}`);
+    }
+  }
+
+  private queuePersist(task: TaskItem): void {
+    if (!this.prisma?.getConnectionStatus()) return;
+    const snapshot: TaskItem = JSON.parse(JSON.stringify(task));
+    this.writeChain = this.writeChain
+      .then(() => this.persistTaskSnapshot(snapshot))
+      .catch((err) => {
+        this.logger.error(`Failed to persist task ${snapshot.id}: ${err?.message || err}`);
+      });
+  }
+
+  private async persistTaskSnapshot(t: TaskItem): Promise<void> {
+    if (!this.prisma?.getConnectionStatus()) return;
+
+    await this.prisma.task.upsert({
+      where: { id: t.id },
+      create: {
+        id: t.id,
+        workspaceId: t.workspaceId,
+        title: t.title,
+        description: t.description ?? null,
+        status: t.status,
+        priority: t.priority,
+        assigneeId: t.assigneeId,
+        assigneeName: t.assigneeName ?? null,
+        creatorId: t.creatorId,
+        creatorName: t.creatorName ?? null,
+        plannedStart: t.plannedStart ? new Date(t.plannedStart) : null,
+        deadline: new Date(t.deadline),
+        actualStart: t.actualStart ? new Date(t.actualStart) : null,
+        completedAt: t.completedAt ? new Date(t.completedAt) : null,
+        completedBy: t.completedBy ?? null,
+        completionNote: t.completionNote ?? null,
+        blockerReason: t.blockerReason ?? null,
+        expectedResolutionDate: t.expectedResolutionDate
+          ? new Date(t.expectedResolutionDate)
+          : null,
+        linkedRecordId: t.linkedRecord?.id ?? null,
+        linkedRecordTitle: t.linkedRecord?.title ?? null,
+        linkedRecordType: t.linkedRecord?.type ?? null,
+        createdAt: new Date(t.createdAt),
+      },
+      update: {
+        title: t.title,
+        description: t.description ?? null,
+        status: t.status,
+        priority: t.priority,
+        assigneeId: t.assigneeId,
+        assigneeName: t.assigneeName ?? null,
+        plannedStart: t.plannedStart ? new Date(t.plannedStart) : null,
+        deadline: new Date(t.deadline),
+        actualStart: t.actualStart ? new Date(t.actualStart) : null,
+        completedAt: t.completedAt ? new Date(t.completedAt) : null,
+        completedBy: t.completedBy ?? null,
+        completionNote: t.completionNote ?? null,
+        blockerReason: t.blockerReason ?? null,
+        expectedResolutionDate: t.expectedResolutionDate
+          ? new Date(t.expectedResolutionDate)
+          : null,
+        linkedRecordId: t.linkedRecord?.id ?? null,
+        linkedRecordTitle: t.linkedRecord?.title ?? null,
+        linkedRecordType: t.linkedRecord?.type ?? null,
+      },
+    });
+
+    await this.prisma.taskChecklistItem.deleteMany({ where: { taskId: t.id } });
+    if (t.checklist?.length) {
+      await this.prisma.taskChecklistItem.createMany({
+        data: t.checklist.map((c) => ({
+          id: c.id,
+          taskId: t.id,
+          title: c.title,
+          completed: c.completed,
+        })),
+      });
+    }
+
+    await this.prisma.taskWorkSession.deleteMany({ where: { taskId: t.id } });
+    if (t.workSessions?.length) {
+      await this.prisma.taskWorkSession.createMany({
+        data: t.workSessions.map((s) => ({
+          id: s.id,
+          taskId: t.id,
+          startedAt: new Date(s.startedAt),
+          endedAt: s.endedAt ? new Date(s.endedAt) : null,
+          durationSeconds: s.durationSeconds ?? null,
+          actorId: s.actorId,
+          actorName: s.actorName,
+        })),
+      });
+    }
+
+    await this.prisma.taskRescheduleHistory.deleteMany({ where: { taskId: t.id } });
+    if (t.rescheduleHistory?.length) {
+      await this.prisma.taskRescheduleHistory.createMany({
+        data: t.rescheduleHistory.map((r) => ({
+          id: r.id,
+          taskId: t.id,
+          oldDeadline: new Date(r.oldDeadline),
+          newDeadline: new Date(r.newDeadline),
+          oldPlannedStart: r.oldPlannedStart ? new Date(r.oldPlannedStart) : null,
+          newPlannedStart: r.newPlannedStart ? new Date(r.newPlannedStart) : null,
+          reason: r.reason,
+          actorId: r.actorId,
+          actorName: r.actorName,
+          timestamp: new Date(r.timestamp),
+        })),
+      });
+    }
+
+    await this.prisma.taskComment.deleteMany({ where: { taskId: t.id } });
+    if (t.comments?.length) {
+      await this.prisma.taskComment.createMany({
+        data: t.comments.map((c) => ({
+          id: c.id,
+          taskId: t.id,
+          authorId: c.authorId,
+          authorName: c.authorName,
+          content: c.content,
+          createdAt: new Date(c.createdAt),
+        })),
+      });
+    }
+
+    await this.prisma.taskAttachment.deleteMany({ where: { taskId: t.id } });
+    if (t.attachments?.length) {
+      await this.prisma.taskAttachment.createMany({
+        data: t.attachments.map((a) => ({
+          id: a.id,
+          taskId: t.id,
+          name: a.name,
+          size: a.size,
+          type: a.type,
+          uploadedAt: a.uploadedAt,
+          uploaderName: a.uploaderName || 'Acting Profile',
+        })),
+      });
+    }
+
+    await this.prisma.taskActivityEvent.deleteMany({ where: { taskId: t.id } });
+    if (t.activity?.length) {
+      await this.prisma.taskActivityEvent.createMany({
+        data: t.activity.map((act) => ({
+          id: act.id,
+          taskId: t.id,
+          action: act.action,
+          actorName: act.actorName,
+          details: act.details ?? null,
+          timestamp: new Date(act.timestamp),
+        })),
+      });
+    }
+  }
+
+  private queueDelete(id: string): void {
+    if (!this.prisma?.getConnectionStatus()) return;
+    this.writeChain = this.writeChain
+      .then(async () => {
+        await this.prisma!.task.deleteMany({ where: { id } });
+      })
+      .catch((err) => {
+        this.logger.error(`Failed to delete task ${id}: ${err?.message || err}`);
+      });
+  }
 
   findAll(workspaceId: string, profileId: string, query: TaskFilterQuery = {}): TaskItem[] {
     // Strictly isolate by workspace ID
@@ -197,6 +467,7 @@ export class TasksService {
     };
 
     this.tasks.unshift(newTask);
+    this.queuePersist(newTask);
     return newTask;
   }
 
@@ -223,6 +494,7 @@ export class TasksService {
     }
 
     task.updatedAt = now;
+    this.queuePersist(task);
     return task;
   }
 
@@ -258,6 +530,7 @@ export class TasksService {
       timestamp: now,
     });
 
+    this.queuePersist(task);
     return task;
   }
 
@@ -287,6 +560,7 @@ export class TasksService {
       timestamp: now,
     });
 
+    this.queuePersist(task);
     return task;
   }
 
@@ -320,6 +594,7 @@ export class TasksService {
       timestamp: now,
     });
 
+    this.queuePersist(task);
     return task;
   }
 
@@ -356,6 +631,7 @@ export class TasksService {
       details: dto?.completionNote ? `Note: "${dto.completionNote}"` : undefined,
     });
 
+    this.queuePersist(task);
     return task;
   }
 
@@ -390,6 +666,7 @@ export class TasksService {
       details: `Blocker: ${dto.blockerReason}`,
     });
 
+    this.queuePersist(task);
     return task;
   }
 
@@ -437,6 +714,7 @@ export class TasksService {
       details: `Reason: "${dto.reason}"`,
     });
 
+    this.queuePersist(task);
     return task;
   }
 
@@ -448,6 +726,7 @@ export class TasksService {
       completed: false,
     });
     task.updatedAt = new Date().toISOString();
+    this.queuePersist(task);
     return task;
   }
 
@@ -459,6 +738,7 @@ export class TasksService {
     }
     item.completed = !item.completed;
     task.updatedAt = new Date().toISOString();
+    this.queuePersist(task);
     return task;
   }
 
@@ -485,6 +765,7 @@ export class TasksService {
       actorName: authorName,
       timestamp: now,
     });
+    this.queuePersist(task);
     return task;
   }
 
@@ -492,6 +773,7 @@ export class TasksService {
     const task = this.findById(id, workspaceId);
     task.attachments.push(attachment);
     task.updatedAt = new Date().toISOString();
+    this.queuePersist(task);
     return task;
   }
 
@@ -574,6 +856,10 @@ export class TasksService {
       throw new BadRequestException(`Unsupported bulk action: ${dto.action}`);
     }
 
+    for (const t of tasksToUpdate) {
+      this.queuePersist(t);
+    }
+
     return {
       updatedCount: tasksToUpdate.length,
       tasks: tasksToUpdate,
@@ -586,5 +872,6 @@ export class TasksService {
       throw new NotFoundException(`Task with ID "${id}" not found in this workspace`);
     }
     this.tasks.splice(index, 1);
+    this.queueDelete(id);
   }
 }

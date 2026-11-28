@@ -227,8 +227,8 @@ describe('Feature 08 — Campaigns', () => {
     });
   });
 
-  describe('StageWorkspace (Stage 2: 10-Section Scripting & Planning)', () => {
-    it('renders all 10 required sections, defaults Full Script and Scene Plan open, and approves scripts', async () => {
+  describe('StageWorkspace (Stage 2: Focused Full Script + Locked Coming Soon)', () => {
+    it('renders Full Script active and locks extra planning sections as Coming Soon', async () => {
       const onUpdateScriptStatus = vi.fn().mockResolvedValue(undefined);
       const mockProfiles = [
         {
@@ -257,26 +257,14 @@ describe('Feature 08 — Campaigns', () => {
         />,
       );
 
-      expect(screen.getByText(/sections completed/)).toBeInTheDocument();
-      expect(screen.getByText('01 — Creative Concept')).toBeInTheDocument();
-      expect(screen.getByText('02 — Target Audience')).toBeInTheDocument();
-      expect(screen.getByText('03 — Main Message')).toBeInTheDocument();
-      expect(screen.getByText('04 — Full Script')).toBeInTheDocument();
-      expect(screen.getByText('05 — Scene-by-Scene Visual Plan')).toBeInTheDocument();
-      expect(screen.getByText('06 — Editing & Sound')).toBeInTheDocument();
-      expect(screen.getByText('07 — Caption')).toBeInTheDocument();
-      expect(screen.getByText('08 — CTA')).toBeInTheDocument();
-      expect(screen.getByText('09 — Hashtags')).toBeInTheDocument();
-      expect(screen.getByText('10 — Research & Fact-Check Notes')).toBeInTheDocument();
-
-      // Sections 4 & 5 expanded by default
+      expect(screen.getByText('Stage 2 — Full Script')).toBeInTheDocument();
       expect(screen.getByDisplayValue('Script content body')).toBeInTheDocument();
-      expect(screen.getByText('Add First Scene')).toBeInTheDocument();
 
-      // Add a scene in Scene-by-Scene Visual Plan
-      fireEvent.click(screen.getByText('Add First Scene'));
-      expect(screen.getAllByText('Scene 1').length).toBeGreaterThanOrEqual(1);
-      expect(screen.getByDisplayValue('Scene 1')).toBeInTheDocument();
+      // Locked coming soon sections
+      expect(screen.getByText('Additional Planning Tools — Coming Soon')).toBeInTheDocument();
+      expect(screen.getAllByText('Coming Soon').length).toBe(9);
+      expect(screen.getByText('Creative Concept')).toBeInTheDocument();
+      expect(screen.getByText('Scene-by-Scene Visual Plan')).toBeInTheDocument();
 
       // Approve script revision
       fireEvent.click(screen.getByText('Approve'));
