@@ -1,5 +1,11 @@
 import { CampaignStage, ContentEventType, ContentStatus, ContentPlatform, TaskPriority } from '../enums';
 import { RescheduleEvent, TaskActivityEvent, TaskItem } from './task';
+import {
+  Stage2ScriptingData,
+  EditingRevisionItem,
+  PublishChecklistState,
+  CampaignPerformanceMetrics,
+} from './campaign-workspace';
 
 export interface ContentEventItem {
   id: string;
@@ -132,6 +138,18 @@ export interface CampaignItem {
   completionDate?: string;
   performanceNotes?: string;
 
+  // Extended Unified Stage Workspace Metadata
+  workingTitle?: string;
+  conceptSummary?: string;
+  targetPlatformNotes?: string;
+  ideaReviewedBy?: string;
+  scriptingData?: Stage2ScriptingData;
+  recordingNotes?: string;
+  editingRevisions?: EditingRevisionItem[];
+  publishingNotes?: string;
+  publishChecklist?: PublishChecklistState;
+  campaignMetrics?: CampaignPerformanceMetrics;
+
   // Associated entities
   contentItems: ContentEventItem[];
   assetLinks: CampaignAssetLink[];
@@ -187,7 +205,24 @@ export interface UpdateCampaignDto {
   scheduledDate?: string;
   publicUrl?: string;
   publishingOwnerId?: string;
+  publishedProofUrl?: string;
+  completionDate?: string;
   performanceNotes?: string;
+  finalAssetApproved?: boolean;
+  finalAssetUrl?: string;
+  revisionRequests?: string[];
+  scriptApproved?: boolean;
+  scriptReviewerId?: string;
+  workingTitle?: string;
+  conceptSummary?: string;
+  targetPlatformNotes?: string;
+  ideaReviewedBy?: string;
+  scriptingData?: Stage2ScriptingData;
+  recordingNotes?: string;
+  editingRevisions?: EditingRevisionItem[];
+  publishingNotes?: string;
+  publishChecklist?: PublishChecklistState;
+  campaignMetrics?: CampaignPerformanceMetrics;
 }
 
 export interface AdvanceCampaignStageDto {

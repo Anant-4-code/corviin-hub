@@ -144,7 +144,7 @@ export function CampaignsPage() {
       }
 
       if (onHoldOnly) {
-        if (c.status !== ContentStatus.ARCHIVED) return false;
+        if (c.status !== ContentStatus.CANCELLED) return false;
       }
 
       if (upcomingOnly) {

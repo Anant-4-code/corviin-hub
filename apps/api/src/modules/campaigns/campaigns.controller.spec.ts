@@ -39,6 +39,31 @@ describe('CampaignsController & CampaignsService', () => {
 
   describe('Campaigns CRUD & Workspace Boundaries', () => {
     it('returns campaigns isolated by workspace', () => {
+      controller.create(
+        {
+          workspaceId: TECH_WS,
+          title: 'Tech Launch Campaign',
+          description: 'Tech sprint overview',
+          ownerId: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
+          platform: ContentPlatform.YOUTUBE,
+          startDate: '2026-11-10T09:00:00.000Z',
+          targetPublishDate: '2026-11-25T17:00:00.000Z',
+        },
+        TECH_WS,
+      );
+      controller.create(
+        {
+          workspaceId: REAL_WS,
+          title: 'Real Estate Launch',
+          description: 'Property walkthrough video',
+          ownerId: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
+          platform: ContentPlatform.INSTAGRAM,
+          startDate: '2026-11-10T09:00:00.000Z',
+          targetPublishDate: '2026-11-25T17:00:00.000Z',
+        },
+        REAL_WS,
+      );
+
       const techRes = controller.findAll(TECH_WS);
       expect(techRes.length).toBeGreaterThanOrEqual(1);
       techRes.forEach((c) => expect(c.workspaceId).toBe(TECH_WS));
@@ -49,10 +74,23 @@ describe('CampaignsController & CampaignsService', () => {
     });
 
     it('enforces workspace boundary on findOne', () => {
-      const techCampaign = controller.findOne('cmp-tech-001', TECH_WS);
-      expect(techCampaign.id).toBe('cmp-tech-001');
+      const created = controller.create(
+        {
+          workspaceId: TECH_WS,
+          title: 'Boundary Check Campaign',
+          description: 'Verifies strict workspace isolation',
+          ownerId: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
+          platform: ContentPlatform.LINKEDIN,
+          startDate: '2026-11-10T09:00:00.000Z',
+          targetPublishDate: '2026-11-25T17:00:00.000Z',
+        },
+        TECH_WS,
+      );
 
-      expect(() => controller.findOne('cmp-tech-001', REAL_WS)).toThrow(NotFoundException);
+      const techCampaign = controller.findOne(created.id, TECH_WS);
+      expect(techCampaign.id).toBe(created.id);
+
+      expect(() => controller.findOne(created.id, REAL_WS)).toThrow(NotFoundException);
     });
 
     it('creates a new campaign in INITIAL_IDEA stage', () => {
@@ -267,15 +305,47 @@ describe('CampaignsController & CampaignsService', () => {
   });
 
   describe('Campaign Assets Section & Isolation', () => {
+    let assetCampaignId: string;
+
+    beforeEach(() => {
+      const c = controller.create(
+        {
+          workspaceId: TECH_WS,
+          title: 'Assets Test Campaign',
+          description: 'Tests linking and unlinking assets',
+          ownerId: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
+          platform: ContentPlatform.YOUTUBE,
+          startDate: '2026-11-10T09:00:00.000Z',
+          targetPublishDate: '2026-11-25T17:00:00.000Z',
+        },
+        TECH_WS,
+      );
+      assetCampaignId = c.id;
+    });
+
     it('shows only assets linked to the current campaign by default', () => {
-      const techAssets = controller.getCampaignAssets('cmp-tech-001', TECH_WS);
-      expect(techAssets.length).toBeGreaterThanOrEqual(2);
-      techAssets.forEach((a) => expect(a.campaignId).toBe('cmp-tech-001'));
+      controller.linkAsset(
+        assetCampaignId,
+        {
+          title: 'Reference brief',
+          fileName: 'brief.pdf',
+          fileSize: 1024,
+          mimeType: 'application/pdf',
+          category: 'REFERENCES',
+          stage: CampaignStage.INITIAL_IDEA,
+          url: 'https://cdn.corviin.com/brief.pdf',
+        },
+        TECH_WS,
+      );
+
+      const techAssets = controller.getCampaignAssets(assetCampaignId, TECH_WS);
+      expect(techAssets.length).toBe(1);
+      techAssets.forEach((a) => expect(a.campaignId).toBe(assetCampaignId));
     });
 
     it('unlinks an asset without deleting the global record', () => {
       const link = controller.linkAsset(
-        'cmp-tech-001',
+        assetCampaignId,
         {
           title: 'Temporary reference document',
           fileName: 'ref.pdf',
@@ -288,18 +358,36 @@ describe('CampaignsController & CampaignsService', () => {
         TECH_WS,
       );
 
-      const beforeCount = controller.getCampaignAssets('cmp-tech-001', TECH_WS).length;
-      controller.unlinkAsset('cmp-tech-001', link.id, TECH_WS);
-      const afterCount = controller.getCampaignAssets('cmp-tech-001', TECH_WS).length;
+      const beforeCount = controller.getCampaignAssets(assetCampaignId, TECH_WS).length;
+      controller.unlinkAsset(assetCampaignId, link.id, TECH_WS);
+      const afterCount = controller.getCampaignAssets(assetCampaignId, TECH_WS).length;
 
       expect(afterCount).toBe(beforeCount - 1);
     });
   });
 
-  describe('Shared Task Engine Integration', () => {
+  describe('Shared Task Engine & Stage 2 Scripting Data', () => {
+    let taskCampaignId: string;
+
+    beforeEach(() => {
+      const c = controller.create(
+        {
+          workspaceId: TECH_WS,
+          title: 'Stage Tasks & Scripting Test Campaign',
+          description: 'Tests stage tasks and 10-section Stage 2 metadata',
+          ownerId: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
+          platform: ContentPlatform.YOUTUBE,
+          startDate: '2026-11-10T09:00:00.000Z',
+          targetPublishDate: '2026-11-25T17:00:00.000Z',
+        },
+        TECH_WS,
+      );
+      taskCampaignId = c.id;
+    });
+
     it('creates campaign tasks in shared TasksService and prevents duplicate creation on retry', () => {
       const task1 = controller.createCampaignTask(
-        'cmp-tech-001',
+        taskCampaignId,
         {
           title: 'Record 4K screencast demo',
           stage: CampaignStage.RECORDING_UPLOAD,
@@ -310,11 +398,12 @@ describe('CampaignsController & CampaignsService', () => {
 
       expect(task1.id).toBeDefined();
       expect(task1.linkedRecord?.type).toBe('campaign');
-      expect(task1.linkedRecord?.id).toBe('cmp-tech-001');
+      expect(task1.linkedRecord?.id).toBe(taskCampaignId);
+      expect(task1.description).toContain('[stage:RECORDING_UPLOAD]');
 
       // Retry: same task title should be idempotent and return existing task
       const task2 = controller.createCampaignTask(
-        'cmp-tech-001',
+        taskCampaignId,
         {
           title: 'Record 4K screencast demo',
           stage: CampaignStage.RECORDING_UPLOAD,
@@ -325,8 +414,37 @@ describe('CampaignsController & CampaignsService', () => {
       expect(task2.id).toBe(task1.id);
 
       // Verify task appears in getCampaignTasks
-      const campaignTasks = controller.getCampaignTasks('cmp-tech-001', TECH_WS);
+      const campaignTasks = controller.getCampaignTasks(taskCampaignId, TECH_WS);
       expect(campaignTasks.some((t) => t.id === task1.id)).toBe(true);
+    });
+
+    it('persists structured Stage 2 scriptingData and recalculates campaign progress', () => {
+      const updated = controller.update(
+        taskCampaignId,
+        {
+          objective: 'Drive 50 demos',
+          scriptingData: {
+            fullScript: {
+              scriptText: '[Host]: Welcome to Corviin Hub.',
+              completed: true,
+            },
+            scenes: [
+              {
+                id: 'sc-1',
+                sceneNumber: 1,
+                title: 'Opening Hook',
+                visualDirection: 'Close-up in studio',
+                isReady: true,
+              },
+            ],
+          },
+        },
+        TECH_WS,
+      );
+
+      expect(updated.scriptingData?.fullScript?.scriptText).toBe('[Host]: Welcome to Corviin Hub.');
+      expect(updated.scriptingData?.scenes?.length).toBe(1);
+      expect(updated.progressPercent).toBeGreaterThanOrEqual(30);
     });
   });
 });

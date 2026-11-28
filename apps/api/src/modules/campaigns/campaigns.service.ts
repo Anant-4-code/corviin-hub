@@ -28,11 +28,69 @@ import {
 } from '@corviin-hub/shared';
 import { TasksService } from '../tasks/tasks.service';
 
+const STAGE_LABELS: Record<CampaignStage, string> = {
+  [CampaignStage.INITIAL_IDEA]: 'Initial Idea',
+  [CampaignStage.SCRIPTING_PLANNING]: 'Scripting & Planning',
+  [CampaignStage.RECORDING_UPLOAD]: 'Recording & Asset Upload',
+  [CampaignStage.EDITING_FINAL]: 'Editing & Final Asset',
+  [CampaignStage.POSTING_COMPLETION]: 'Posting & Completion',
+};
+
 @Injectable()
 export class CampaignsService {
   constructor(private readonly tasksService: TasksService) {}
 
   private campaigns: CampaignItem[] = [];
+
+  private calculateProgress(campaign: CampaignItem): number {
+    if (campaign.stage === CampaignStage.POSTING_COMPLETION && campaign.status === ContentStatus.PUBLISHED) {
+      return 100;
+    }
+
+    let score = 0;
+
+    // Stage 1: Initial Idea (up to 20%)
+    if (campaign.title?.trim() && campaign.description?.trim()) score += 10;
+    if (campaign.objective?.trim() || campaign.conceptNotes?.trim() || campaign.targetAudience?.trim()) {
+      score += 10;
+    }
+
+    // Stage 2: Scripting & Planning (up to 20%)
+    const hasScriptWork =
+      Boolean(campaign.finalTopic?.trim()) ||
+      Boolean(campaign.scriptingData?.fullScript?.scriptText?.trim()) ||
+      (campaign.scriptingData?.scenes?.length ?? 0) > 0 ||
+      (campaign.scripts?.length ?? 0) > 0;
+    if (hasScriptWork) score += 10;
+    const isScriptApproved =
+      Boolean(campaign.scriptApproved) ||
+      Boolean(campaign.scripts?.some((s) => s.status === 'APPROVED'));
+    if (isScriptApproved) score += 10;
+
+    // Stage 3: Recording & Asset Upload (up to 20%)
+    const hasFootageDone = (campaign.footageChecklist?.filter((f) => f.status === 'DONE').length ?? 0) > 0;
+    const hasRawAssets = (campaign.assetLinks?.some((a) =>
+      a.category === 'RAW_FOOTAGE' || a.category === 'AUDIO_VO' || a.category === 'IMAGES',
+    )) ?? false;
+    if (hasFootageDone || hasRawAssets) score += 20;
+
+    // Stage 4: Editing & Final Asset (up to 20%)
+    const hasEditWork =
+      Boolean(campaign.editingInstructions?.trim()) ||
+      (campaign.editingRevisions?.length ?? 0) > 0 ||
+      (campaign.assetLinks?.some((a) => a.category === 'DRAFT_EDITS') ?? false);
+    if (hasEditWork) score += 10;
+    const isFinalApproved =
+      Boolean(campaign.finalAssetApproved) ||
+      Boolean(campaign.assetLinks?.some((a) => a.isFinalApproved || a.category === 'FINAL_APPROVED'));
+    if (isFinalApproved) score += 10;
+
+    // Stage 5: Posting & Completion (up to 20%)
+    if (campaign.publicUrl?.trim() || campaign.publishedProofUrl?.trim()) score += 15;
+    if (campaign.completionDate || campaign.status === ContentStatus.PUBLISHED) score += 5;
+
+    return Math.min(100, Math.max(0, score));
+  }
 
   findAll(
     workspaceId: string,
@@ -148,7 +206,17 @@ export class CampaignsService {
 
   update(workspaceId: string, id: string, dto: UpdateCampaignDto): CampaignItem {
     const campaign = this.findOne(workspaceId, id);
-    Object.assign(campaign, dto);
+    const { scriptingData, ...rest } = dto;
+    Object.assign(campaign, rest);
+
+    if (scriptingData) {
+      campaign.scriptingData = {
+        ...(campaign.scriptingData || {}),
+        ...scriptingData,
+      };
+    }
+
+    campaign.progressPercent = this.calculateProgress(campaign);
     campaign.updatedAt = new Date().toISOString();
     return campaign;
   }
@@ -199,19 +267,18 @@ export class CampaignsService {
     campaign.stage = dto.toStage;
     campaign.updatedAt = now;
 
-    // Calculate stage progress percent
-    const stageWeights: Record<CampaignStage, number> = {
-      [CampaignStage.INITIAL_IDEA]: 15,
-      [CampaignStage.SCRIPTING_PLANNING]: 35,
-      [CampaignStage.RECORDING_UPLOAD]: 60,
-      [CampaignStage.EDITING_FINAL]: 85,
-      [CampaignStage.POSTING_COMPLETION]: 100,
-    };
-    campaign.progressPercent = stageWeights[dto.toStage] || campaign.progressPercent;
+    if (campaign.status === ContentStatus.PLANNED && dto.toStage !== CampaignStage.INITIAL_IDEA) {
+      campaign.status = ContentStatus.IN_PROGRESS;
+    }
 
-    if (dto.toStage === CampaignStage.POSTING_COMPLETION && !campaign.status) {
+    if (dto.toStage === CampaignStage.POSTING_COMPLETION && campaign.publicUrl?.trim()) {
       campaign.status = ContentStatus.PUBLISHED;
     }
+
+    campaign.progressPercent = this.calculateProgress(campaign);
+
+    const fromLabel = STAGE_LABELS[fromStage] || fromStage;
+    const toLabel = STAGE_LABELS[dto.toStage] || dto.toStage;
 
     const historyRecord: CampaignStageHistoryItem = {
       id: `sth-${Date.now()}`,
@@ -220,7 +287,7 @@ export class CampaignsService {
       actorId: dto.actorId || 'acting-profile',
       actorName: dto.actorName || 'Acting Profile',
       timestamp: now,
-      notes: dto.notes || `Advanced stage from ${fromStage} to ${dto.toStage}`,
+      notes: dto.notes || `Moved from ${fromLabel} to ${toLabel}`,
     };
 
     if (!campaign.stageHistory) campaign.stageHistory = [];
@@ -228,10 +295,10 @@ export class CampaignsService {
 
     campaign.activity.push({
       id: `act-${Date.now()}`,
-      action: `Stage transitioned to ${dto.toStage}`,
+      action: `Moved to ${toLabel}`,
       actorName: dto.actorName || 'Acting Profile',
       timestamp: now,
-      details: dto.notes || `Moved from ${fromStage} to ${dto.toStage}`,
+      details: dto.notes || `Progressed from ${fromLabel} to ${toLabel}`,
     });
 
     return campaign;
@@ -307,13 +374,14 @@ export class CampaignsService {
     } else {
       campaign.scriptApproved = false;
     }
+    campaign.progressPercent = this.calculateProgress(campaign);
 
     campaign.activity.push({
       id: `act-${Date.now()}`,
-      action: `Script v${script.versionNumber} marked ${dto.status}`,
+      action: dto.status === 'APPROVED' ? `Approved script v${script.versionNumber}` : `Requested changes on script v${script.versionNumber}`,
       actorName: dto.actorName || 'Acting Profile',
       timestamp: new Date().toISOString(),
-      details: dto.feedback || `Script status updated to ${dto.status}`,
+      details: dto.feedback || `Script status updated to ${dto.status === 'APPROVED' ? 'Approved' : 'Changes Requested'}`,
     });
 
     return script;
@@ -330,6 +398,7 @@ export class CampaignsService {
   ): FootageChecklistItem[] {
     const campaign = this.findOne(workspaceId, id);
     campaign.footageChecklist = dto.items;
+    campaign.progressPercent = this.calculateProgress(campaign);
     campaign.updatedAt = new Date().toISOString();
 
     campaign.activity.push({
@@ -387,6 +456,7 @@ export class CampaignsService {
       campaign.finalAssetApproved = true;
       campaign.finalAssetUrl = dto.url;
     }
+    campaign.progressPercent = this.calculateProgress(campaign);
     campaign.updatedAt = now;
 
     campaign.activity.push({
@@ -394,7 +464,7 @@ export class CampaignsService {
       action: 'Linked asset to campaign',
       actorName: dto.uploadedByName || 'Acting Profile',
       timestamp: now,
-      details: `Linked "${dto.title}" (${dto.category}) to stage ${dto.stage}`,
+      details: `Linked "${dto.title}" in ${STAGE_LABELS[dto.stage] || dto.stage}`,
     });
 
     return link;
@@ -441,10 +511,12 @@ export class CampaignsService {
       return existing; // idempotent retry prevention
     }
 
+    const stageLabel = STAGE_LABELS[dto.stage] || dto.stage;
     const created = this.tasksService.create(
       {
         workspaceId,
         title: dto.title.trim(),
+        description: `Campaign Stage: ${stageLabel} [stage:${dto.stage}]`,
         assigneeId: dto.assigneeId || campaign.ownerId,
         priority: dto.priority || campaign.priority || TaskPriority.HIGH,
         deadline: dto.deadline || campaign.targetPublishDate,
@@ -463,7 +535,7 @@ export class CampaignsService {
       action: 'Created stage task',
       actorName: 'Campaign Manager',
       timestamp: new Date().toISOString(),
-      details: `Generated task "${dto.title}" for stage ${dto.stage}`,
+      details: `Added task "${dto.title}" in ${stageLabel}`,
     });
 
     return created;

@@ -3,8 +3,10 @@ import { useNavigate } from 'react-router-dom';
 import { CampaignItem, CampaignStage, ContentStatus } from '@corviin-hub/shared';
 import { Badge } from '@/components/ui/Badge';
 import { Avatar } from '@/components/ui/Avatar';
+import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Calendar, Paperclip, ArrowRight, CheckSquare, Clock } from 'lucide-react';
 import { cn } from '@/lib/cn';
+import { getReadablePlatform, getReadableStatus } from '../campaignHelpers';
 
 interface CampaignsTableViewProps {
   campaigns: CampaignItem[];
@@ -95,8 +97,8 @@ export function CampaignsTableView({ campaigns, getMemberName }: CampaignsTableV
 
                 {/* 3. Platform */}
                 <td className="py-3 px-3 whitespace-nowrap">
-                  <span className="font-mono text-[11px] font-bold text-ch-text-secondary uppercase">
-                    {c.platform}
+                  <span className="text-[11px] font-semibold text-ch-text-secondary">
+                    {getReadablePlatform(c.platform)}
                   </span>
                 </td>
 
@@ -105,9 +107,10 @@ export function CampaignsTableView({ campaigns, getMemberName }: CampaignsTableV
 
                 {/* 5. Status */}
                 <td className="py-3 px-3 whitespace-nowrap">
-                  <Badge variant="outline" className="text-[10px]">
-                    {c.status}
-                  </Badge>
+                  <StatusBadge
+                    type={getReadableStatus(c).badgeType}
+                    label={getReadableStatus(c).label}
+                  />
                 </td>
 
                 {/* 6. Owner */}

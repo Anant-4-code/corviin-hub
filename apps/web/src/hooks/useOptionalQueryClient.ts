@@ -8,3 +8,4 @@ import { QueryClientContext } from '@tanstack/react-query';
 export function useOptionalQueryClient() {
   return useContext(QueryClientContext);
 }
+

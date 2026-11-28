@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { CampaignItem, CampaignStage, TaskPriority } from '@corviin-hub/shared';
 import { Calendar, Paperclip, User, AlertTriangle } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
+import { getReadablePlatform, getReadablePriority } from '../campaignHelpers';
 
 interface CampaignsBoardViewProps {
   campaigns: CampaignItem[];
@@ -60,15 +61,15 @@ export function CampaignsBoardView({ campaigns, getMemberName }: CampaignsBoardV
                   >
                     {/* Platform & Priority Row */}
                     <div className="flex items-center justify-between gap-1 text-[10px]">
-                      <span className="font-mono font-medium text-ch-text-muted uppercase">
-                        {c.platform}
+                      <span className="font-semibold text-ch-text-secondary">
+                        {getReadablePlatform(c.platform)}
                       </span>
                       {isOverdue ? (
                         <span className="inline-flex items-center gap-0.5 text-danger font-semibold">
                           <AlertTriangle size={10} /> Overdue
                         </span>
                       ) : (
-                        <span className="text-ch-text-muted capitalize">{c.priority?.toLowerCase()}</span>
+                        <span className="text-ch-text-muted">{getReadablePriority(c.priority)}</span>
                       )}
                     </div>
 

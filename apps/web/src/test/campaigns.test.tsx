@@ -17,9 +17,10 @@ import { CampaignsBoardView } from '../features/campaigns/components/CampaignsBo
 import { CampaignsGridView } from '../features/campaigns/components/CampaignsGridView';
 import { CampaignCard } from '../features/campaigns/components/CampaignCard';
 import { CampaignStageStepper } from '../features/campaigns/components/CampaignStageStepper';
+import { CampaignDetailHeader } from '../features/campaigns/components/CampaignDetailHeader';
 import { StageWorkspace } from '../features/campaigns/components/StageWorkspace';
-import { CampaignAssetsTab } from '../features/campaigns/components/CampaignAssetsTab';
-import { CampaignTasksTab } from '../features/campaigns/components/CampaignTasksTab';
+import { CampaignStageAssetsPanel } from '../features/campaigns/components/CampaignStageAssetsPanel';
+import { CampaignTasksSection } from '../features/campaigns/components/CampaignTasksSection';
 import { AdvanceStageDialog } from '../features/campaigns/components/AdvanceStageDialog';
 import { CampaignsPage } from '../features/campaigns/CampaignsPage';
 import * as campaignsService from '../services/campaigns';
@@ -176,76 +177,140 @@ describe('Feature 08 — Campaigns', () => {
     });
   });
 
-  describe('CampaignStageStepper', () => {
-    it('renders all 5 stages in order and indicates active progress', () => {
+  describe('CampaignDetailHeader', () => {
+    it('renders human-readable status, platform, and next stage CTA without raw enums', () => {
       render(
-        <CampaignStageStepper
-          currentStage={CampaignStage.SCRIPTING_PLANNING}
-          activeViewStage={CampaignStage.SCRIPTING_PLANNING}
-          onSelectStage={vi.fn()}
-        />,
+        <BrowserRouter>
+          <CampaignDetailHeader
+            campaign={mockCampaign}
+            ownerName="Anant"
+            workspaceName="Corviin Tech"
+            saveStatus="saved"
+            onAdvanceStageClick={vi.fn()}
+            onArchiveClick={vi.fn()}
+            onDeleteClick={vi.fn()}
+          />
+        </BrowserRouter>,
       );
 
-      expect(screen.getByText('Stage 1')).toBeInTheDocument();
-      expect(screen.getByText('Initial Idea')).toBeInTheDocument();
-      expect(screen.getByText('Stage 2')).toBeInTheDocument();
-      expect(screen.getByText('Scripting & Planning')).toBeInTheDocument();
-      expect(screen.getByText('Stage 3')).toBeInTheDocument();
-      expect(screen.getByText('Recording & Asset Upload')).toBeInTheDocument();
-      expect(screen.getByText('Stage 4')).toBeInTheDocument();
-      expect(screen.getByText('Editing & Final Asset')).toBeInTheDocument();
-      expect(screen.getByText('Stage 5')).toBeInTheDocument();
-      expect(screen.getByText('Posting & Completion')).toBeInTheDocument();
+      expect(screen.getByText('In Progress')).toBeInTheDocument();
+      expect(screen.getByText('Stage 2: Scripting & Planning')).toBeInTheDocument();
+      expect(
+        screen.getByText('Continue to Stage 3 — Recording & Asset Upload'),
+      ).toBeInTheDocument();
+      expect(screen.queryByText('SCRIPTING_PLANNING')).not.toBeInTheDocument();
+      expect(screen.queryByText('IN_PROGRESS')).not.toBeInTheDocument();
     });
   });
 
-  describe('StageWorkspace (Stage 2: Scripting)', () => {
-    it('displays script revisions and allows approving script', async () => {
-      const onApproveScript = vi.fn().mockResolvedValue(undefined);
+  describe('CampaignStageStepper', () => {
+    it('renders all 5 stages in order and highlights the active viewed stage', () => {
+      const onStageSelect = vi.fn();
+      render(
+        <CampaignStageStepper
+          currentStage={CampaignStage.SCRIPTING_PLANNING}
+          selectedStage={CampaignStage.SCRIPTING_PLANNING}
+          onStageSelect={onStageSelect}
+        />,
+      );
+
+      expect(screen.getByText('Initial Idea')).toBeInTheDocument();
+      expect(screen.getByText('Scripting & Planning')).toBeInTheDocument();
+      expect(screen.getByText('Recording & Asset Upload')).toBeInTheDocument();
+      expect(screen.getByText('Editing & Final Asset')).toBeInTheDocument();
+      expect(screen.getByText('Posting & Completion')).toBeInTheDocument();
+
+      fireEvent.click(screen.getByText('Initial Idea'));
+      expect(onStageSelect).toHaveBeenCalledWith(CampaignStage.INITIAL_IDEA);
+    });
+  });
+
+  describe('StageWorkspace (Stage 2: 10-Section Scripting & Planning)', () => {
+    it('renders all 10 required sections, defaults Full Script and Scene Plan open, and approves scripts', async () => {
+      const onUpdateScriptStatus = vi.fn().mockResolvedValue(undefined);
+      const mockProfiles = [
+        {
+          id: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
+          displayName: 'Anant',
+          initials: 'AN',
+          createdAt: '2026-11-01T00:00:00.000Z',
+          updatedAt: '2026-11-01T00:00:00.000Z',
+        },
+      ];
 
       render(
         <StageWorkspace
           campaign={mockCampaign}
-          viewingStage={CampaignStage.SCRIPTING_PLANNING}
-          workspaceId="ws-tech-0001-0000-000000000001"
-          onUpdateCampaign={vi.fn()}
-          onAddScriptVersion={vi.fn()}
-          onUpdateScriptStatus={onApproveScript}
-          onUpdateFootageChecklist={vi.fn()}
+          viewedStage={CampaignStage.SCRIPTING_PLANNING}
+          profiles={mockProfiles}
+          currentActorId="a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+          currentActorName="Anant"
+          onJumpToCurrentStage={vi.fn()}
+          onSaveCampaign={vi.fn().mockResolvedValue(undefined)}
+          onAddScriptVersion={vi.fn().mockResolvedValue(undefined)}
+          onUpdateScriptStatus={onUpdateScriptStatus}
+          onUpdateFootageChecklist={vi.fn().mockResolvedValue(undefined)}
+          onDirtyChange={vi.fn()}
+          isSaving={false}
         />,
       );
 
-      expect(screen.getByText('Stage 2: Scripting & Planning Workspace')).toBeInTheDocument();
-      expect(screen.getByText('"Stop waiting for slow animations"')).toBeInTheDocument();
-      expect(screen.getByText('Script content body')).toBeInTheDocument();
+      expect(screen.getByText(/sections completed/)).toBeInTheDocument();
+      expect(screen.getByText('01 — Creative Concept')).toBeInTheDocument();
+      expect(screen.getByText('02 — Target Audience')).toBeInTheDocument();
+      expect(screen.getByText('03 — Main Message')).toBeInTheDocument();
+      expect(screen.getByText('04 — Full Script')).toBeInTheDocument();
+      expect(screen.getByText('05 — Scene-by-Scene Visual Plan')).toBeInTheDocument();
+      expect(screen.getByText('06 — Editing & Sound')).toBeInTheDocument();
+      expect(screen.getByText('07 — Caption')).toBeInTheDocument();
+      expect(screen.getByText('08 — CTA')).toBeInTheDocument();
+      expect(screen.getByText('09 — Hashtags')).toBeInTheDocument();
+      expect(screen.getByText('10 — Research & Fact-Check Notes')).toBeInTheDocument();
 
-      const approveBtn = screen.getByText('Approve Script');
-      fireEvent.click(approveBtn);
+      // Sections 4 & 5 expanded by default
+      expect(screen.getByDisplayValue('Script content body')).toBeInTheDocument();
+      expect(screen.getByText('Add First Scene')).toBeInTheDocument();
 
+      // Add a scene in Scene-by-Scene Visual Plan
+      fireEvent.click(screen.getByText('Add First Scene'));
+      expect(screen.getAllByText('Scene 1').length).toBeGreaterThanOrEqual(1);
+      expect(screen.getByDisplayValue('Scene 1')).toBeInTheDocument();
+
+      // Approve script revision
+      fireEvent.click(screen.getByText('Approve'));
       await waitFor(() => {
-        expect(onApproveScript).toHaveBeenCalledWith('scr-1', 'APPROVED', '');
+        expect(onUpdateScriptStatus).toHaveBeenCalledWith(
+          'scr-1',
+          expect.objectContaining({ status: 'APPROVED' }),
+        );
       });
     });
   });
 
-  describe('CampaignAssetsTab', () => {
-    it('shows only campaign-linked assets and handles unlinking', async () => {
+  describe('CampaignStageAssetsPanel', () => {
+    it('displays stage-relevant assets and confirms unlinking', async () => {
       const onUnlink = vi.fn().mockResolvedValue(undefined);
+      const Wrapper = createWrapper();
 
       render(
-        <CampaignAssetsTab
-          assets={mockCampaign.assetLinks}
-          campaignStage={CampaignStage.SCRIPTING_PLANNING}
-          onLinkAsset={vi.fn()}
-          onUnlinkAsset={onUnlink}
-        />,
+        <Wrapper>
+          <CampaignStageAssetsPanel
+            campaign={mockCampaign}
+            viewedStage={CampaignStage.RECORDING_UPLOAD}
+            workspaceId="ws-tech-0001-0000-000000000001"
+            currentActorId="a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+            currentActorName="Anant"
+            onLinkAsset={vi.fn().mockResolvedValue(undefined)}
+            onUnlinkAsset={onUnlink}
+          />
+        </Wrapper>,
       );
 
       expect(screen.getByText('Studio Feed 4K')).toBeInTheDocument();
-      expect(screen.getByText('studio_4k.mp4')).toBeInTheDocument();
 
-      const unlinkBtn = screen.getByText('Unlink');
-      fireEvent.click(unlinkBtn);
+      fireEvent.click(screen.getByText('Unlink'));
+      expect(screen.getByText('Unlink Asset from Campaign')).toBeInTheDocument();
+      fireEvent.click(screen.getByText('Unlink File'));
 
       await waitFor(() => {
         expect(onUnlink).toHaveBeenCalledWith('link-1');
@@ -253,35 +318,42 @@ describe('Feature 08 — Campaigns', () => {
     });
   });
 
-  describe('CampaignTasksTab', () => {
-    it('renders stage tasks and creates task via shared task engine', async () => {
-      const onAddTask = vi.fn().mockResolvedValue(undefined);
-      const members = [{ id: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890', displayName: 'Anant' }];
+  describe('CampaignTasksSection', () => {
+    it('creates stage-scoped tasks via shared task engine', async () => {
+      const onCreateTask = vi.fn().mockResolvedValue(undefined);
+      const profiles = [
+        {
+          id: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
+          displayName: 'Anant',
+          initials: 'AN',
+          createdAt: '2026-11-01T00:00:00.000Z',
+          updatedAt: '2026-11-01T00:00:00.000Z',
+        },
+      ];
 
       render(
-        <CampaignTasksTab
+        <CampaignTasksSection
+          campaignId={mockCampaign.id}
+          viewedStage={CampaignStage.SCRIPTING_PLANNING}
+          defaultDeadline={mockCampaign.targetPublishDate}
+          defaultAssigneeId={mockCampaign.ownerId}
           tasks={[]}
-          campaignStage={CampaignStage.SCRIPTING_PLANNING}
-          members={members}
-          onAddTask={onAddTask}
-          onToggleTaskStatus={vi.fn()}
+          profiles={profiles}
+          isLoading={false}
+          onCreateTask={onCreateTask}
+          onToggleTaskComplete={vi.fn().mockResolvedValue(undefined)}
         />,
       );
 
-      expect(screen.getByText('Stage Tasks (Shared Task Engine)')).toBeInTheDocument();
-
-      // Open task dialog
-      fireEvent.click(screen.getByText('Add Stage Task'));
-      expect(screen.getByText('Add Campaign Task')).toBeInTheDocument();
-
-      fireEvent.change(screen.getByPlaceholderText('e.g. Conduct script review with Rohit...'), {
-        target: { value: 'Review scene timings' },
-      });
-
-      fireEvent.click(screen.getByText('Create Shared Task'));
+      fireEvent.click(screen.getByText('Add Task'));
+      fireEvent.change(
+        screen.getByPlaceholderText('e.g., Finalize hook & B-roll checklist'),
+        { target: { value: 'Review scene timings' } },
+      );
+      fireEvent.click(screen.getByText('Create Stage Task'));
 
       await waitFor(() => {
-        expect(onAddTask).toHaveBeenCalledWith(
+        expect(onCreateTask).toHaveBeenCalledWith(
           expect.objectContaining({
             title: 'Review scene timings',
             stage: CampaignStage.SCRIPTING_PLANNING,
@@ -305,12 +377,14 @@ describe('Feature 08 — Campaigns', () => {
           onClose={vi.fn()}
           campaign={unapprovedCampaign}
           targetStage={CampaignStage.RECORDING_UPLOAD}
-          onConfirm={vi.fn()}
+          onConfirm={vi.fn().mockResolvedValue(undefined)}
         />,
       );
 
-      expect(screen.getByText('Stage Prerequisite Not Met')).toBeInTheDocument();
-      expect(screen.getByText(/Script must be officially marked APPROVED/)).toBeInTheDocument();
+      expect(screen.getByText('Stage requirement pending')).toBeInTheDocument();
+      expect(
+        screen.getByText(/Approve a script revision in Stage 2/),
+      ).toBeInTheDocument();
     });
 
     it('allows advancing to recording when script is approved', async () => {
@@ -331,12 +405,12 @@ describe('Feature 08 — Campaigns', () => {
         />,
       );
 
-      expect(screen.getByText(/All stage prerequisites verified/)).toBeInTheDocument();
+      expect(screen.getByText('Stage requirement satisfied')).toBeInTheDocument();
 
-      fireEvent.click(screen.getByText('Advance to RECORDING_UPLOAD'));
+      fireEvent.click(screen.getByText('Continue to Recording & Asset Upload'));
 
       await waitFor(() => {
-        expect(onConfirm).toHaveBeenCalledWith(CampaignStage.RECORDING_UPLOAD, undefined);
+        expect(onConfirm).toHaveBeenCalledWith(undefined);
       });
     });
   });

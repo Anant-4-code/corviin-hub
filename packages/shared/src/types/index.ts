@@ -5,6 +5,7 @@
 export * from './task';
 export * from './plan-goal';
 export * from './campaign';
+export * from './campaign-workspace';
 export * from './calendar';
 export * from './meeting';
 export * from './site-visit';

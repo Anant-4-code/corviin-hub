@@ -31,7 +31,7 @@ export function CampaignsKpiOverview({
       (c.stage !== CampaignStage.INITIAL_IDEA &&
         c.stage !== CampaignStage.POSTING_COMPLETION &&
         c.status !== ContentStatus.PUBLISHED &&
-        c.status !== ContentStatus.ARCHIVED),
+        c.status !== ContentStatus.CANCELLED),
   ).length;
 
   // Planning: Stage 1 (Initial Idea) or Stage 2 (Scripting & Planning)
@@ -48,9 +48,9 @@ export function CampaignsKpiOverview({
       c.status === ContentStatus.PUBLISHED,
   ).length;
 
-  // On Hold: status is ARCHIVED or PLANNED with paused flag
+  // On Hold / Archived: status is CANCELLED
   const onHoldCount = campaigns.filter(
-    (c) => c.status === ContentStatus.ARCHIVED,
+    (c) => c.status === ContentStatus.CANCELLED,
   ).length;
 
   // Upcoming: start date is in the future
