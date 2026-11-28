@@ -44,6 +44,7 @@ export function WorkspaceSwitcher() {
   return (
     <div ref={ref} className="relative shrink min-w-[100px] xs:min-w-[130px] sm:min-w-[165px] md:min-w-[185px] max-w-[210px]">
       <button
+        type="button"
         onClick={() => setOpen((p) => !p)}
         className={cn(
           'w-full flex items-center gap-1.5 sm:gap-2 px-2 sm:px-2.5 py-1.5 rounded-control text-xs sm:text-sm font-medium',
