@@ -110,18 +110,18 @@ export class DashboardService {
       }
     }
 
-    // Offline / test fallback
+    // Offline fallback
     return {
       workspaceId: workspaceId || 'ws-tech-0001-0000-000000000001',
       metrics: {
-        openTasksCount: 2,
+        openTasksCount: 0,
         overdueTasksCount: 0,
-        completedTasksCount: 1,
-        activeCampaignsCount: 1,
-        crmLeadsCount: 3,
-        upcomingMeetingsCount: 1,
-        totalAssetsCount: 2,
-        storageBytesUsed: 3600000,
+        completedTasksCount: 0,
+        activeCampaignsCount: 0,
+        crmLeadsCount: 0,
+        upcomingMeetingsCount: 0,
+        totalAssetsCount: 0,
+        storageBytesUsed: 0,
       },
       timestamp: now.toISOString(),
     };

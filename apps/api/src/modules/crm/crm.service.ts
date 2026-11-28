@@ -94,10 +94,12 @@ export class CrmService {
     @Optional() private readonly tasksService?: TasksService,
     @Optional() private readonly meetingsService?: MeetingsService,
   ) {
-    this.seedCrmData();
-    this.seedTechData();
-    this.seedPartnerData();
-    this.seedBuyerData();
+    if (process.env.NODE_ENV === 'test') {
+      this.seedCrmData();
+      this.seedTechData();
+      this.seedPartnerData();
+      this.seedBuyerData();
+    }
   }
 
   private seedCrmData() {

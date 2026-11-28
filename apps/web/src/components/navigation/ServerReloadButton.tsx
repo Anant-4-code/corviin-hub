@@ -60,7 +60,7 @@ export function ServerReloadButton() {
               ? 'bg-success/15 text-success border-success/40'
               : status === 'error'
               ? 'bg-danger/15 text-danger border-danger/40'
-              : 'bg-surface-muted text-ch-text-secondary border-ch-border hover:bg-surface hover:text-ch-text-primary',
+              : 'bg-surface-muted text-ch-text-primary border-ch-border-strong hover:bg-surface hover:text-ch-text-primary',
           )}
           aria-label="Reload and reconnect with server"
           title="Tap to sync with server. Long press / right click for full app reload."
@@ -128,3 +128,4 @@ export function ServerReloadButton() {
     </div>
   );
 }
+

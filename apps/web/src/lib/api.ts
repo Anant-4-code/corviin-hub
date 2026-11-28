@@ -1,4 +1,5 @@
 import { REQUEST_HEADERS } from '@corviin-hub/shared';
+import { useAppStore } from './store';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api/v1';
 
@@ -16,14 +17,21 @@ export class ApiError extends Error {
 function getHeaders(): Record<string, string> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   try {
-    const raw = localStorage.getItem('corviin-hub-state');
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      const s = parsed?.state;
-      if (s?.selectedProfileId) headers[REQUEST_HEADERS.profileId] = s.selectedProfileId;
-      if (s?.selectedWorkspaceId) headers[REQUEST_HEADERS.workspaceId] = s.selectedWorkspaceId;
-    }
-  } catch { /* ignore */ }
+    const state = useAppStore.getState();
+    if (state.selectedProfileId) headers[REQUEST_HEADERS.profileId] = state.selectedProfileId;
+    if (state.selectedWorkspaceId) headers[REQUEST_HEADERS.workspaceId] = state.selectedWorkspaceId;
+  } catch {
+    // fallback to localStorage if store is not yet initialized
+    try {
+      const raw = localStorage.getItem('corviin-hub-state');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        const s = parsed?.state;
+        if (s?.selectedProfileId && !headers[REQUEST_HEADERS.profileId]) headers[REQUEST_HEADERS.profileId] = s.selectedProfileId;
+        if (s?.selectedWorkspaceId && !headers[REQUEST_HEADERS.workspaceId]) headers[REQUEST_HEADERS.workspaceId] = s.selectedWorkspaceId;
+      }
+    } catch { /* ignore */ }
+  }
   return headers;
 }
 

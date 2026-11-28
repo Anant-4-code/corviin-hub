@@ -317,7 +317,7 @@ export function ContextualCreateMenu({ externalOpenType, onExternalClose }: Cont
           onClick={() => setMenuOpen((prev) => !prev)}
           className={cn(
             'inline-flex items-center justify-center gap-1 sm:gap-1.5 p-1.5 sm:px-2.5 sm:py-1.5 rounded-control text-xs font-semibold shrink-0',
-            'bg-accent text-accent-foreground border border-accent hover:opacity-90 shadow-sm min-h-[32px] min-w-[32px] sm:min-h-[36px]',
+            'bg-blue-600 hover:bg-blue-700 text-white dark:bg-blue-500 dark:hover:bg-blue-600 dark:text-white border border-blue-600 dark:border-blue-500 shadow-sm min-h-[32px] min-w-[32px] sm:min-h-[36px]',
           )}
           aria-expanded={menuOpen}
           aria-haspopup="true"
