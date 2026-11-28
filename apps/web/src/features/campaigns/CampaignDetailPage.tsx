@@ -78,7 +78,7 @@ export function CampaignDetailPage() {
     refetch,
   } = useQuery({
     queryKey: queryKeys.campaigns.detail(workspaceId, campaignId || ''),
-    queryFn: () => fetchCampaignById(campaignId!, workspaceId),
+    queryFn: () => fetchCampaignById(workspaceId, campaignId!),
     enabled: Boolean(campaignId && workspaceId),
   });
 
@@ -88,7 +88,7 @@ export function CampaignDetailPage() {
     refetch: refetchTasks,
   } = useQuery({
     queryKey: [...queryKeys.campaigns.detail(workspaceId, campaignId || ''), 'tasks'],
-    queryFn: () => fetchCampaignTasks(campaignId!, workspaceId),
+    queryFn: () => fetchCampaignTasks(workspaceId, campaignId!),
     enabled: Boolean(campaignId && workspaceId),
   });
 
@@ -123,7 +123,7 @@ export function CampaignDetailPage() {
   const updateMutation = useMutation({
     mutationFn: (dto: UpdateCampaignDto) => {
       setSaveStatus('saving');
-      return updateCampaign(campaignId!, workspaceId, dto);
+      return updateCampaign(workspaceId, campaignId!, dto);
     },
     onSuccess: () => {
       setSaveStatus('saved');
@@ -139,7 +139,7 @@ export function CampaignDetailPage() {
 
   const advanceMutation = useMutation({
     mutationFn: ({ toStage, notes }: { toStage: CampaignStage; notes?: string }) =>
-      advanceCampaignStage(campaignId!, workspaceId, {
+      advanceCampaignStage(workspaceId, campaignId!, {
         toStage,
         actorId: profileId,
         actorName: currentProfile?.displayName || 'Acting Profile',
@@ -165,7 +165,7 @@ export function CampaignDetailPage() {
 
   const addScriptMutation = useMutation({
     mutationFn: (dto: CreateScriptVersionDto) =>
-      addScriptVersion(campaignId!, workspaceId, dto),
+      addScriptVersion(workspaceId, campaignId!, dto),
     onSuccess: () => {
       invalidateCampaign();
       addToast({ type: 'success', message: 'Script revision saved.' });
@@ -174,7 +174,7 @@ export function CampaignDetailPage() {
 
   const scriptStatusMutation = useMutation({
     mutationFn: ({ scriptId, dto }: { scriptId: string; dto: UpdateScriptStatusDto }) =>
-      updateScriptStatus(campaignId!, scriptId, workspaceId, dto),
+      updateScriptStatus(workspaceId, campaignId!, scriptId, dto),
     onSuccess: () => {
       invalidateCampaign();
       addToast({ type: 'success', message: 'Script review status updated.' });
@@ -183,7 +183,7 @@ export function CampaignDetailPage() {
 
   const footageMutation = useMutation({
     mutationFn: (items: FootageChecklistItem[]) =>
-      updateFootageChecklist(campaignId!, workspaceId, { items }),
+      updateFootageChecklist(workspaceId, campaignId!, { items }),
     onSuccess: () => {
       invalidateCampaign();
     },
@@ -191,7 +191,7 @@ export function CampaignDetailPage() {
 
   const linkAssetMutation = useMutation({
     mutationFn: (dto: LinkCampaignAssetDto) =>
-      linkCampaignAsset(campaignId!, workspaceId, dto),
+      linkCampaignAsset(workspaceId, campaignId!, dto),
     onSuccess: () => {
       invalidateCampaign();
       queryClient.invalidateQueries({ queryKey: queryKeys.assets.all(workspaceId) });
@@ -200,7 +200,7 @@ export function CampaignDetailPage() {
 
   const unlinkAssetMutation = useMutation({
     mutationFn: (linkId: string) =>
-      unlinkCampaignAsset(campaignId!, linkId, workspaceId),
+      unlinkCampaignAsset(workspaceId, campaignId!, linkId),
     onSuccess: () => {
       invalidateCampaign();
       addToast({ type: 'info', message: 'Unlinked from campaign (kept in Assets & Storage).' });
@@ -209,7 +209,7 @@ export function CampaignDetailPage() {
 
   const createTaskMutation = useMutation({
     mutationFn: (dto: CreateCampaignTaskDto) =>
-      createCampaignTask(campaignId!, workspaceId, dto),
+      createCampaignTask(workspaceId, campaignId!, dto),
     onSuccess: () => {
       refetchTasks();
       invalidateCampaign();
@@ -219,7 +219,7 @@ export function CampaignDetailPage() {
   });
 
   const archiveMutation = useMutation({
-    mutationFn: () => archiveCampaign(campaignId!, workspaceId),
+    mutationFn: () => archiveCampaign(workspaceId, campaignId!),
     onSuccess: () => {
       invalidateCampaign();
       addToast({ type: 'info', message: 'Campaign archived.' });
@@ -228,7 +228,7 @@ export function CampaignDetailPage() {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: () => deleteCampaign(campaignId!, workspaceId),
+    mutationFn: () => deleteCampaign(workspaceId, campaignId!),
     onSuccess: () => {
       invalidateCampaign();
       addToast({ type: 'info', message: 'Campaign deleted.' });

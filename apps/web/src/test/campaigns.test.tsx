@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { BrowserRouter } from 'react-router-dom';
+import { BrowserRouter, MemoryRouter, Route, Routes } from 'react-router-dom';
 import {
   CampaignItem,
   CampaignStage,
@@ -23,6 +23,8 @@ import { CampaignStageAssetsPanel } from '../features/campaigns/components/Campa
 import { CampaignTasksSection } from '../features/campaigns/components/CampaignTasksSection';
 import { AdvanceStageDialog } from '../features/campaigns/components/AdvanceStageDialog';
 import { CampaignsPage } from '../features/campaigns/CampaignsPage';
+import { CampaignDetailPage } from '../features/campaigns/CampaignDetailPage';
+import { useAppStore } from '../lib/store';
 import * as campaignsService from '../services/campaigns';
 
 const mockCampaign: CampaignItem = {
@@ -443,6 +445,57 @@ describe('Feature 08 — Campaigns', () => {
       fireEvent.click(gridBtn);
 
       expect(screen.getByText('Stage 2: Scripting & Planning')).toBeInTheDocument();
+    });
+  });
+
+  describe('CampaignDetailPage integration', () => {
+    it('fetches campaign and tasks with (workspaceId, campaignId) order and renders unified workspace', async () => {
+      useAppStore.setState({
+        selectedWorkspaceId: 'ws-real-0002-0000-000000000002',
+        selectedProfileId: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
+      });
+
+      const createdCampaign: CampaignItem = {
+        ...mockCampaign,
+        id: 'cmp-new-999',
+        workspaceId: 'ws-real-0002-0000-000000000002',
+        stage: CampaignStage.INITIAL_IDEA,
+      };
+
+      const fetchByIdSpy = vi
+        .spyOn(campaignsService, 'fetchCampaignById')
+        .mockResolvedValue(createdCampaign);
+      const fetchTasksSpy = vi
+        .spyOn(campaignsService, 'fetchCampaignTasks')
+        .mockResolvedValue([]);
+
+      const qc = new QueryClient({
+        defaultOptions: { queries: { retry: false } },
+      });
+
+      render(
+        <QueryClientProvider client={qc}>
+          <MemoryRouter initialEntries={['/app/campaigns/cmp-new-999']}>
+            <Routes>
+              <Route path="/app/campaigns/:campaignId" element={<CampaignDetailPage />} />
+            </Routes>
+          </MemoryRouter>
+        </QueryClientProvider>,
+      );
+
+      await waitFor(() => {
+        expect(fetchByIdSpy).toHaveBeenCalledWith(
+          'ws-real-0002-0000-000000000002',
+          'cmp-new-999',
+        );
+      });
+      expect(fetchTasksSpy).toHaveBeenCalledWith(
+        'ws-real-0002-0000-000000000002',
+        'cmp-new-999',
+      );
+      expect(
+        await screen.findByText('Stage 1 — Initial Idea & Campaign Brief'),
+      ).toBeInTheDocument();
     });
   });
 });
