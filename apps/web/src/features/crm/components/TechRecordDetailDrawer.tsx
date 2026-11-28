@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useOptionalQueryClient } from '@/hooks/useOptionalQueryClient';
 import {
   X,
   Phone,
@@ -19,9 +20,13 @@ import {
   ShieldCheck,
   CheckCircle2,
   ExternalLink,
+  Trash2,
 } from 'lucide-react';
 import { Drawer } from '@/components/ui/Drawer';
+import { ConfirmDialog } from '@/components/ui/Dialog';
 import { Button } from '@/components/ui/Button';
+import { deleteTechRecord } from '@/services/crm';
+import { useAppStore } from '@/lib/store';
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
 import { Tabs } from '@/components/ui/Tabs';
@@ -83,11 +88,28 @@ export function TechRecordDetailDrawer({
   onAddNote,
   onCompleteFollowUp,
 }: TechRecordDetailDrawerProps) {
+  const queryClient = useOptionalQueryClient();
+  const selectedWorkspaceId = useAppStore((s) => s.selectedWorkspaceId) || 'ws-tech-0001-0000-000000000001';
   const [activeTab, setActiveTab] = useState<'overview' | 'interactions' | 'tasks' | 'proposals' | 'history'>('overview');
   const [quickNote, setQuickNote] = useState('');
   const [isAddingNote, setIsAddingNote] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   if (!isOpen || !record) return null;
+
+  const handleDelete = async () => {
+    setIsDeleting(true);
+    try {
+      await deleteTechRecord(record.workspaceId || selectedWorkspaceId, record.id);
+      await queryClient?.invalidateQueries({ queryKey: ['crm'] });
+      await queryClient?.invalidateQueries({ queryKey: ['crm-tech'] });
+      await queryClient?.invalidateQueries({ queryKey: ['dashboard'] });
+      onClose();
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   const now = new Date();
   const todayStr = now.toISOString().slice(0, 10);
@@ -119,6 +141,20 @@ export function TechRecordDetailDrawer({
         </span>
       }
       size="xl"
+      footer={
+        <div className="flex items-center justify-between w-full">
+          <Button
+            variant="danger"
+            size="sm"
+            onClick={() => setConfirmDeleteOpen(true)}
+          >
+            <Trash2 size={14} className="mr-1.5" /> Delete Record
+          </Button>
+          <Button variant="secondary" size="sm" onClick={onClose}>
+            Close
+          </Button>
+        </div>
+      }
     >
       <div className="space-y-5 pb-8 text-xs text-ch-text-primary">
         {/* ======================================================== */}
@@ -801,6 +837,17 @@ export function TechRecordDetailDrawer({
           )}
         </div>
       </div>
+
+      <ConfirmDialog
+        open={confirmDeleteOpen}
+        onClose={() => setConfirmDeleteOpen(false)}
+        onConfirm={handleDelete}
+        title="Delete Tech CRM Record"
+        description={`Are you sure you want to permanently delete "${record.company}"? This action cannot be undone.`}
+        confirmLabel="Delete Record"
+        danger
+        loading={isDeleting}
+      />
     </Drawer>
   );
 }

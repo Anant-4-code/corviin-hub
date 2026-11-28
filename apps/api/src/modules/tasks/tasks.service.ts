@@ -579,4 +579,12 @@ export class TasksService {
       tasks: tasksToUpdate,
     };
   }
+
+  delete(id: string, workspaceId: string): void {
+    const index = this.tasks.findIndex((t) => t.id === id && t.workspaceId === workspaceId);
+    if (index === -1) {
+      throw new NotFoundException(`Task with ID "${id}" not found in this workspace`);
+    }
+    this.tasks.splice(index, 1);
+  }
 }

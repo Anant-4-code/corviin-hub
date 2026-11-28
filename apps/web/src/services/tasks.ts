@@ -106,3 +106,7 @@ export async function bulkTaskAction(
   return res.data;
 }
 
+export async function deleteTask(id: string): Promise<void> {
+  await api.delete(`/tasks/${id}`);
+}
+

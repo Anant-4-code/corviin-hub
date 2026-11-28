@@ -442,6 +442,22 @@ export async function addBuyerInteraction(
   return api.post<CrmInteractionItem>(`/crm/buyers/records/${id}/interactions?workspaceId=${workspaceId}`, dto);
 }
 
+export async function deleteTechRecord(workspaceId: string, id: string): Promise<void> {
+  await api.delete(`/crm/tech/records/${id}?workspaceId=${workspaceId}`);
+}
+
+export async function deletePartnerRecord(workspaceId: string, id: string): Promise<void> {
+  await api.delete(`/crm/partners/records/${id}?workspaceId=${workspaceId}`);
+}
+
+export async function deleteBuyerRecord(workspaceId: string, id: string): Promise<void> {
+  await api.delete(`/crm/buyers/records/${id}?workspaceId=${workspaceId}`);
+}
+
+export async function deleteFollowUp(workspaceId: string, id: string): Promise<void> {
+  await api.delete(`/crm/follow-ups/${id}?workspaceId=${workspaceId}`);
+}
+
 
 
 

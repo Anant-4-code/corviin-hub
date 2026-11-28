@@ -311,4 +311,34 @@ export class CampaignsController {
     }
     return this.campaignsService.markContentPublished(workspaceId, eventId, dto);
   }
+
+  @Delete(':id')
+  @ApiOperation({ summary: 'Delete a campaign permanently' })
+  deleteCampaign(
+    @Param('id') id: string,
+    @Headers('x-workspace-id') headerWorkspaceId?: string,
+    @Query('workspaceId') queryWorkspaceId?: string,
+  ) {
+    const wsId = queryWorkspaceId || headerWorkspaceId;
+    if (!wsId) {
+      throw new BadRequestException('workspaceId is required');
+    }
+    this.campaignsService.deleteCampaign(wsId, id);
+    return { status: 'ok', message: 'Campaign deleted permanently.' };
+  }
+
+  @Delete('content/:eventId')
+  @ApiOperation({ summary: 'Delete a content event permanently' })
+  deleteContentEvent(
+    @Param('eventId') eventId: string,
+    @Headers('x-workspace-id') headerWorkspaceId?: string,
+    @Query('workspaceId') queryWorkspaceId?: string,
+  ) {
+    const wsId = queryWorkspaceId || headerWorkspaceId;
+    if (!wsId) {
+      throw new BadRequestException('workspaceId is required');
+    }
+    this.campaignsService.deleteContentEvent(wsId, eventId);
+    return { status: 'ok', message: 'Content event deleted permanently.' };
+  }
 }

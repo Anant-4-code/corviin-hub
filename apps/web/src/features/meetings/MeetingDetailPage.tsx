@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAppStore } from '@/lib/store';
 import {
@@ -7,7 +7,9 @@ import {
   updateMeeting,
   rescheduleMeeting,
   convertMeetingActionItem,
+  deleteMeeting,
 } from '@/services/meetings';
+import { ConfirmDialog } from '@/components/ui/Dialog';
 import { MeetingStatus, TaskPriority } from '@corviin-hub/shared';
 import type {
   MeetingItem,
@@ -45,6 +47,7 @@ type DetailTab =
 
 export const MeetingDetailPage: React.FC = () => {
   const { meetingId } = useParams<{ meetingId: string }>();
+  const navigate = useNavigate();
   const selectedWorkspaceId = useAppStore((s) => s.selectedWorkspaceId) || 'ws-tech-0001-0000-000000000001';
   const queryClient = useQueryClient();
 
@@ -53,6 +56,8 @@ export const MeetingDetailPage: React.FC = () => {
   const [isAddActionOpen, setIsAddActionOpen] = useState(false);
   const [isAddDecisionOpen, setIsAddDecisionOpen] = useState(false);
   const [isAddAgendaOpen, setIsAddAgendaOpen] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   // Editable Notes State
   const [notesSummary, setNotesSummary] = useState('');
@@ -416,6 +421,14 @@ export const MeetingDetailPage: React.FC = () => {
               className="min-h-[40px] px-3.5 py-2 text-xs font-semibold rounded bg-surface-muted text-secondary hover:text-primary border border-border hover:bg-surface-hover"
             >
               Reschedule
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setConfirmDeleteOpen(true)}
+              className="min-h-[40px] px-3.5 py-2 text-xs font-semibold rounded bg-danger/10 text-danger hover:bg-danger/20 border border-danger/30"
+            >
+              Delete
             </button>
 
             {/* Status change actions */}
@@ -1283,6 +1296,29 @@ export const MeetingDetailPage: React.FC = () => {
         isOpen={isAddAgendaOpen}
         onClose={() => setIsAddAgendaOpen(false)}
         onSubmit={handleAddAgendaTopic}
+      />
+
+      <ConfirmDialog
+        open={confirmDeleteOpen}
+        onClose={() => setConfirmDeleteOpen(false)}
+        onConfirm={async () => {
+          if (!meetingId) return;
+          setIsDeleting(true);
+          try {
+            await deleteMeeting(selectedWorkspaceId, meetingId);
+            await queryClient.invalidateQueries({ queryKey: ['meetings'] });
+            await queryClient.invalidateQueries({ queryKey: ['calendar-meetings'] });
+            await queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+            navigate('/app/meetings');
+          } finally {
+            setIsDeleting(false);
+          }
+        }}
+        title="Delete Meeting"
+        description={`Are you sure you want to permanently delete "${meeting.title}"? This action cannot be undone.`}
+        confirmLabel="Delete Meeting"
+        danger
+        loading={isDeleting}
       />
     </div>
   );

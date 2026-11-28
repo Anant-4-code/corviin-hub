@@ -1,11 +1,14 @@
 import React, { useState } from 'react';
+import { useOptionalQueryClient } from '@/hooks/useOptionalQueryClient';
 import type { TaskItem } from '@corviin-hub/shared';
 import { Drawer } from '@/components/ui/Drawer';
+import { ConfirmDialog } from '@/components/ui/Dialog';
 import { Button } from '@/components/ui/Button';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { PriorityIndicator } from '@/components/ui/PriorityIndicator';
 import { CommentComposer } from '@/components/ui/CommentComposer';
 import { AttachmentList } from '@/components/ui/AttachmentList';
+import { deleteTask } from '@/services/tasks';
 import { formatDateTime, formatDate, formatDuration, getStatusBadgeType, getStatusLabel } from '../utils/task-utils';
 import {
   Play,
@@ -20,6 +23,7 @@ import {
   Activity,
   Layers,
   CalendarClock,
+  Trash2,
 } from 'lucide-react';
 
 interface TaskDetailDrawerProps {
@@ -53,11 +57,27 @@ export function TaskDetailDrawer({
   onAddComment,
   onAddAttachment,
 }: TaskDetailDrawerProps) {
+  const queryClient = useOptionalQueryClient();
   const [newChecklistText, setNewChecklistText] = useState('');
   const [addingChecklist, setAddingChecklist] = useState(false);
   const [activeTab, setActiveTab] = useState<'overview' | 'checklist' | 'activity' | 'comments'>('overview');
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   if (!task) return null;
+
+  const handleDelete = async () => {
+    setIsDeleting(true);
+    try {
+      await deleteTask(task.id);
+      await queryClient?.invalidateQueries({ queryKey: ['tasks'] });
+      await queryClient?.invalidateQueries({ queryKey: ['dashboard'] });
+      await queryClient?.invalidateQueries({ queryKey: ['calendar'] });
+      onClose();
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   const completedChecklistCount = (task.checklist || []).filter((c) => c.completed).length;
   const totalChecklistCount = (task.checklist || []).length;
@@ -200,6 +220,15 @@ export function TaskDetailDrawer({
                 )}
               </>
             )}
+            <Button
+              variant="ghost"
+              size="sm"
+              className="text-danger hover:bg-danger/10 ml-auto"
+              onClick={() => setConfirmDeleteOpen(true)}
+            >
+              <Trash2 size={14} className="mr-1.5" />
+              Delete
+            </Button>
           </div>
         </div>
 
@@ -596,6 +625,17 @@ export function TaskDetailDrawer({
           </div>
         )}
       </div>
+
+      <ConfirmDialog
+        open={confirmDeleteOpen}
+        onClose={() => setConfirmDeleteOpen(false)}
+        onConfirm={handleDelete}
+        title="Delete Task"
+        description={`Are you sure you want to permanently delete "${task.title}"? This action cannot be undone.`}
+        confirmLabel="Delete Task"
+        danger
+        loading={isDeleting}
+      />
     </Drawer>
   );
 }

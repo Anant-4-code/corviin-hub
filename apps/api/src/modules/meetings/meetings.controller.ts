@@ -3,6 +3,7 @@ import {
   Get,
   Post,
   Patch,
+  Delete,
   Param,
   Body,
   Query,
@@ -245,5 +246,35 @@ export class MeetingsController {
       message: 'Action item converted to task successfully',
       status: 'success',
     };
+  }
+
+  @Delete('site-visits/:id')
+  @ApiOperation({ summary: 'Delete a site visit permanently' })
+  deleteSiteVisit(
+    @Param('id') id: string,
+    @Headers('x-workspace-id') headerWorkspaceId?: string,
+    @Query('workspaceId') queryWorkspaceId?: string,
+  ) {
+    const wsId = queryWorkspaceId || headerWorkspaceId;
+    if (!wsId) {
+      throw new BadRequestException('Workspace ID is required.');
+    }
+    this.meetingsService.deleteSiteVisit(wsId, id);
+    return { status: 'success', message: 'Site visit deleted permanently' };
+  }
+
+  @Delete(':id')
+  @ApiOperation({ summary: 'Delete a meeting permanently' })
+  deleteMeeting(
+    @Param('id') id: string,
+    @Headers('x-workspace-id') headerWorkspaceId?: string,
+    @Query('workspaceId') queryWorkspaceId?: string,
+  ) {
+    const wsId = queryWorkspaceId || headerWorkspaceId;
+    if (!wsId) {
+      throw new BadRequestException('Workspace ID is required.');
+    }
+    this.meetingsService.deleteMeeting(wsId, id);
+    return { status: 'success', message: 'Meeting deleted permanently' };
   }
 }

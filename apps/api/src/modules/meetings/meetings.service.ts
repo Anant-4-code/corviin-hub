@@ -334,4 +334,20 @@ export class MeetingsService {
 
     return visit;
   }
+
+  deleteMeeting(workspaceId: string, id: string): void {
+    const idx = this.meetings.findIndex((m) => m.workspaceId === workspaceId && m.id === id);
+    if (idx === -1) {
+      throw new NotFoundException(`Meeting ${id} not found in workspace ${workspaceId}`);
+    }
+    this.meetings.splice(idx, 1);
+  }
+
+  deleteSiteVisit(workspaceId: string, id: string): void {
+    const idx = this.siteVisits.findIndex((v) => v.workspaceId === workspaceId && v.id === id);
+    if (idx === -1) {
+      throw new NotFoundException(`Site visit ${id} not found in workspace ${workspaceId}`);
+    }
+    this.siteVisits.splice(idx, 1);
+  }
 }

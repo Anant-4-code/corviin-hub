@@ -269,5 +269,15 @@ export class NotificationsService {
 
     return { eventId, notificationId, suppressedByPreferences };
   }
+
+  deleteNotification(workspaceId: string, id: string): void {
+    const idx = this.notifications.findIndex(
+      (n) => n.id === id && n.workspaceId === workspaceId,
+    );
+    if (idx === -1) {
+      throw new NotFoundException(`Notification "${id}" not found.`);
+    }
+    this.notifications.splice(idx, 1);
+  }
 }
 

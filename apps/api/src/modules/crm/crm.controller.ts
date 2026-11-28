@@ -3,6 +3,7 @@ import {
   Get,
   Post,
   Patch,
+  Delete,
   Param,
   Query,
   Body,
@@ -713,5 +714,57 @@ export class CrmController {
   ) {
     const workspaceId = this.resolveWorkspaceId(headerWs, queryWs);
     return this.crmService.addBuyerInteraction(workspaceId, id, body);
+  }
+
+  @Delete('tech/records/:id')
+  @ApiOperation({ summary: 'Delete a Tech CRM record permanently' })
+  @ApiHeader({ name: 'x-workspace-id', required: false })
+  deleteTechRecord(
+    @Param('id') id: string,
+    @Headers('x-workspace-id') headerWs?: string,
+    @Query('workspaceId') queryWs?: string,
+  ) {
+    const workspaceId = this.resolveWorkspaceId(headerWs, queryWs);
+    this.crmService.deleteTechRecord(workspaceId, id);
+    return { status: 'ok', message: 'Tech CRM record deleted permanently.' };
+  }
+
+  @Delete('partners/records/:id')
+  @ApiOperation({ summary: 'Delete a Real Estate Partner record permanently' })
+  @ApiHeader({ name: 'x-workspace-id', required: false })
+  deletePartnerRecord(
+    @Param('id') id: string,
+    @Headers('x-workspace-id') headerWs?: string,
+    @Query('workspaceId') queryWs?: string,
+  ) {
+    const workspaceId = this.resolveWorkspaceId(headerWs, queryWs);
+    this.crmService.deletePartnerRecord(workspaceId, id);
+    return { status: 'ok', message: 'Partner record deleted permanently.' };
+  }
+
+  @Delete('buyers/records/:id')
+  @ApiOperation({ summary: 'Delete a Real Estate Buyer record permanently' })
+  @ApiHeader({ name: 'x-workspace-id', required: false })
+  deleteBuyerRecord(
+    @Param('id') id: string,
+    @Headers('x-workspace-id') headerWs?: string,
+    @Query('workspaceId') queryWs?: string,
+  ) {
+    const workspaceId = this.resolveWorkspaceId(headerWs, queryWs);
+    this.crmService.deleteBuyerRecord(workspaceId, id);
+    return { status: 'ok', message: 'Buyer record deleted permanently.' };
+  }
+
+  @Delete('follow-ups/:id')
+  @ApiOperation({ summary: 'Delete a CRM follow-up permanently' })
+  @ApiHeader({ name: 'x-workspace-id', required: false })
+  deleteFollowUp(
+    @Param('id') id: string,
+    @Headers('x-workspace-id') headerWs?: string,
+    @Query('workspaceId') queryWs?: string,
+  ) {
+    const workspaceId = this.resolveWorkspaceId(headerWs, queryWs);
+    this.crmService.deleteFollowUp(workspaceId, id);
+    return { status: 'ok', message: 'Follow-up deleted permanently.' };
   }
 }

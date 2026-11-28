@@ -1,10 +1,13 @@
 import React, { useState } from 'react';
+import { useOptionalQueryClient } from '@/hooks/useOptionalQueryClient';
 import type { GoalItem, PlanItem } from '@corviin-hub/shared';
 import { Drawer } from '@/components/ui/Drawer';
+import { ConfirmDialog } from '@/components/ui/Dialog';
 import { Button } from '@/components/ui/Button';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { PriorityIndicator } from '@/components/ui/PriorityIndicator';
 import { Avatar } from '@/components/ui/Avatar';
+import { deleteGoal } from '@/services/plans-goals';
 import { formatDate, formatDateTime } from '@/features/tasks/utils/task-utils';
 import {
   Target,
@@ -15,6 +18,7 @@ import {
   Activity,
   Plus,
   Compass,
+  Trash2,
 } from 'lucide-react';
 
 interface GoalDetailDrawerProps {
@@ -36,7 +40,23 @@ export function GoalDetailDrawer({
   onCreatePlanForGoal,
   onSelectPlan,
 }: GoalDetailDrawerProps) {
+  const queryClient = useOptionalQueryClient();
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+
   if (!goal) return null;
+
+  const handleDelete = async () => {
+    setIsDeleting(true);
+    try {
+      await deleteGoal(goal.id);
+      await queryClient?.invalidateQueries({ queryKey: ['plans-goals'] });
+      await queryClient?.invalidateQueries({ queryKey: ['goals'] });
+      onClose();
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   const getGoalStatusBadgeType = (status: GoalItem['status']) => {
     switch (status) {
@@ -62,6 +82,20 @@ export function GoalDetailDrawer({
       title={goal.title}
       subtitle={`Strategic Goal • ${goal.status.replace('_', ' ')}`}
       size="xl"
+      footer={
+        <div className="flex items-center justify-between w-full">
+          <Button
+            variant="danger"
+            size="sm"
+            onClick={() => setConfirmDeleteOpen(true)}
+          >
+            <Trash2 size={14} className="mr-1.5" /> Delete Goal
+          </Button>
+          <Button variant="secondary" size="sm" onClick={onClose}>
+            Close
+          </Button>
+        </div>
+      }
     >
       <div className="space-y-6 pb-12">
         {/* Header & Status */}
@@ -274,6 +308,17 @@ export function GoalDetailDrawer({
           </div>
         </div>
       </div>
+
+      <ConfirmDialog
+        open={confirmDeleteOpen}
+        onClose={() => setConfirmDeleteOpen(false)}
+        onConfirm={handleDelete}
+        title="Delete Goal"
+        description={`Are you sure you want to permanently delete "${goal.title}"? This action cannot be undone.`}
+        confirmLabel="Delete Goal"
+        danger
+        loading={isDeleting}
+      />
     </Drawer>
   );
 }

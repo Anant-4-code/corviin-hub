@@ -1,10 +1,14 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { useOptionalQueryClient } from '@/hooks/useOptionalQueryClient';
 import { CalendarItemDto } from '@corviin-hub/shared';
 import { Drawer } from '@/components/ui/Drawer';
+import { ConfirmDialog } from '@/components/ui/Dialog';
 import { Button } from '@/components/ui/Button';
 import { Avatar } from '@/components/ui/Avatar';
 import { CalendarItemBadge } from './CalendarItemBadge';
 import { useProfiles } from '@/hooks/useProfiles';
+import { useAppStore } from '@/lib/store';
+import { deleteContentEvent } from '@/services/campaigns';
 import {
   Calendar,
   Clock,
@@ -16,6 +20,7 @@ import {
   Megaphone,
   Film,
   CheckSquare,
+  Trash2,
 } from 'lucide-react';
 
 interface CalendarEventDrawerProps {
@@ -35,9 +40,25 @@ export function CalendarEventDrawer({
   onOpenMarkPublished,
   onOpenCreateTask,
 }: CalendarEventDrawerProps) {
+  const queryClient = useOptionalQueryClient();
   const { data: profiles = [] } = useProfiles();
+  const selectedWorkspaceId = useAppStore((s) => s.selectedWorkspaceId) || 'ws-tech-0001-0000-000000000001';
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   if (!item) return null;
+
+  const handleDelete = async () => {
+    setIsDeleting(true);
+    try {
+      await deleteContentEvent(selectedWorkspaceId, item.sourceId || item.id);
+      await queryClient?.invalidateQueries({ queryKey: ['calendar-content'] });
+      await queryClient?.invalidateQueries({ queryKey: ['campaigns'] });
+      onClose();
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   const getProfileName = (id: string) => {
     const prof = profiles.find((p) => p.id === id);
@@ -84,6 +105,18 @@ export function CalendarEventDrawer({
               <RotateCcw size={13} />
               <span>Reschedule</span>
             </Button>
+
+            {item.sourceType === 'CONTENT_MILESTONE' && (
+              <Button
+                variant="danger"
+                size="sm"
+                onClick={() => setConfirmDeleteOpen(true)}
+                className="gap-1.5 font-medium"
+              >
+                <Trash2 size={13} />
+                <span>Delete</span>
+              </Button>
+            )}
 
             <Button
               variant="outline"
@@ -260,6 +293,17 @@ export function CalendarEventDrawer({
           </div>
         )}
       </div>
+
+      <ConfirmDialog
+        open={confirmDeleteOpen}
+        onClose={() => setConfirmDeleteOpen(false)}
+        onConfirm={handleDelete}
+        title="Delete Event"
+        description={`Are you sure you want to permanently delete "${item.title}"? This action cannot be undone.`}
+        confirmLabel="Delete Event"
+        danger
+        loading={isDeleting}
+      />
     </Drawer>
   );
 }

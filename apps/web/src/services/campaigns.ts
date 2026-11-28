@@ -151,3 +151,11 @@ export async function createCampaignContentEvent(
 ): Promise<ContentEventItem> {
   return api.post<ContentEventItem>(`/campaigns/${campaignId}/content`, dto);
 }
+
+export async function deleteCampaign(workspaceId: string, id: string): Promise<void> {
+  await api.delete(`/campaigns/${id}?workspaceId=${workspaceId}`);
+}
+
+export async function deleteContentEvent(workspaceId: string, eventId: string): Promise<void> {
+  await api.delete(`/campaigns/content/${eventId}?workspaceId=${workspaceId}`);
+}

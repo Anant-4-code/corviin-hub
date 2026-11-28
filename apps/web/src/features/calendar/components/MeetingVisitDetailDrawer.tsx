@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useOptionalQueryClient } from '@/hooks/useOptionalQueryClient';
 import {
   MeetingVisitCalendarItemDto,
   MeetingItem,
@@ -8,6 +9,7 @@ import {
   TaskPriority,
 } from '@corviin-hub/shared';
 import { Drawer } from '@/components/ui/Drawer';
+import { ConfirmDialog } from '@/components/ui/Dialog';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import {
@@ -26,8 +28,9 @@ import {
   ExternalLink,
   ArrowRight,
   ListTodo,
+  Trash2,
 } from 'lucide-react';
-import { convertMeetingActionItem } from '@/services/meetings';
+import { convertMeetingActionItem, deleteMeeting, deleteSiteVisit } from '@/services/meetings';
 
 interface MeetingVisitDetailDrawerProps {
   open: boolean;
@@ -52,11 +55,31 @@ export function MeetingVisitDetailDrawer({
   onStatusUpdate,
   onActionItemConverted,
 }: MeetingVisitDetailDrawerProps) {
+  const queryClient = useOptionalQueryClient();
   const [convertingId, setConvertingId] = useState<string | null>(null);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   if (!item) return null;
 
   const isSiteVisit = item.sourceType === 'SITE_VISIT';
+
+  const handleDelete = async () => {
+    setIsDeleting(true);
+    try {
+      if (isSiteVisit) {
+        await deleteSiteVisit(workspaceId, item.sourceId);
+      } else {
+        await deleteMeeting(workspaceId, item.sourceId);
+      }
+      await queryClient?.invalidateQueries({ queryKey: ['calendar-meetings'] });
+      await queryClient?.invalidateQueries({ queryKey: ['meetings'] });
+      await queryClient?.invalidateQueries({ queryKey: ['dashboard'] });
+      onClose();
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   const formatTimeRange = (start: string, end: string) => {
     try {
@@ -128,6 +151,16 @@ export function MeetingVisitDetailDrawer({
                 <span>Mark Completed</span>
               </Button>
             )}
+
+            <Button
+              variant="danger"
+              size="sm"
+              onClick={() => setConfirmDeleteOpen(true)}
+              className="text-xs gap-1.5"
+            >
+              <Trash2 size={13} />
+              <span>Delete</span>
+            </Button>
 
             <Button variant="ghost" size="sm" onClick={onClose} className="text-xs">
               Close
@@ -421,6 +454,17 @@ export function MeetingVisitDetailDrawer({
           </div>
         )}
       </div>
+
+      <ConfirmDialog
+        open={confirmDeleteOpen}
+        onClose={() => setConfirmDeleteOpen(false)}
+        onConfirm={handleDelete}
+        title={isSiteVisit ? 'Delete Site Visit' : 'Delete Meeting'}
+        description={`Are you sure you want to permanently delete "${item.title}"? This action cannot be undone.`}
+        confirmLabel={isSiteVisit ? 'Delete Site Visit' : 'Delete Meeting'}
+        danger
+        loading={isDeleting}
+      />
     </Drawer>
   );
 }

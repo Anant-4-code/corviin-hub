@@ -3,6 +3,7 @@ import {
   Get,
   Post,
   Patch,
+  Delete,
   Param,
   Body,
   Query,
@@ -279,5 +280,16 @@ export class TasksController {
     const { workspaceId } = this.getContext(headerWs);
     const task = this.tasksService.addAttachment(id, workspaceId, attachment);
     return { data: task, message: 'Attachment linked to task.' };
+  }
+
+  @Delete(':id')
+  @ApiOperation({ summary: 'Delete a task permanently' })
+  delete(
+    @Param('id') id: string,
+    @Headers('x-workspace-id') headerWs?: string,
+  ) {
+    const { workspaceId } = this.getContext(headerWs);
+    this.tasksService.delete(id, workspaceId);
+    return { status: 'ok', message: 'Task deleted permanently.' };
   }
 }

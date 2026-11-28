@@ -140,3 +140,11 @@ export async function rescheduleSiteVisit(
   return res.data;
 }
 
+export async function deleteMeeting(workspaceId: string, id: string): Promise<void> {
+  await api.delete(`/meetings/${id}?workspaceId=${workspaceId}`);
+}
+
+export async function deleteSiteVisit(workspaceId: string, id: string): Promise<void> {
+  await api.delete(`/meetings/site-visits/${id}?workspaceId=${workspaceId}`);
+}
+

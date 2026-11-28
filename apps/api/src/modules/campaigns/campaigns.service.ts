@@ -610,4 +610,25 @@ export class CampaignsService {
     }
     return list;
   }
+
+  deleteCampaign(workspaceId: string, id: string): void {
+    const idx = this.campaigns.findIndex((c) => c.workspaceId === workspaceId && c.id === id);
+    if (idx === -1) {
+      throw new NotFoundException(`Campaign ${id} not found in workspace ${workspaceId}`);
+    }
+    this.campaigns.splice(idx, 1);
+  }
+
+  deleteContentEvent(workspaceId: string, eventId: string): void {
+    for (const campaign of this.campaigns) {
+      if (campaign.workspaceId !== workspaceId) continue;
+      const idx = campaign.contentItems.findIndex((e) => e.id === eventId);
+      if (idx !== -1) {
+        campaign.contentItems.splice(idx, 1);
+        campaign.updatedAt = new Date().toISOString();
+        return;
+      }
+    }
+    throw new NotFoundException(`Content event ${eventId} not found in workspace ${workspaceId}`);
+  }
 }

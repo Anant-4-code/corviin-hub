@@ -100,3 +100,7 @@ export async function emitDomainEvent(
   return res.data;
 }
 
+export async function deleteNotification(workspaceId: string, id: string): Promise<void> {
+  await api.delete(`/notifications/${id}?workspaceId=${workspaceId}`);
+}
+

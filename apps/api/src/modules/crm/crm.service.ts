@@ -4600,6 +4600,50 @@ export class CrmService {
 
     return interaction;
   }
+
+  deleteTechRecord(workspaceId: string, id: string): void {
+    this.validateTechWorkspace(workspaceId);
+    const idx = this.techRecords.findIndex((r) => r.id === id && r.workspaceId === workspaceId);
+    if (idx === -1) {
+      throw new NotFoundException(`Tech CRM record #${id} not found.`);
+    }
+    this.techRecords.splice(idx, 1);
+    this.records = this.records.filter((r) => !(r.id === id && r.workspaceId === workspaceId));
+    this.followUps = this.followUps.filter((f) => !(f.recordId === id && f.workspaceId === workspaceId));
+    this.interactions = this.interactions.filter((i) => !(i.recordId === id && i.workspaceId === workspaceId));
+  }
+
+  deletePartnerRecord(workspaceId: string, id: string): void {
+    this.validateRealEstateWorkspace(workspaceId);
+    const idx = this.partnerRecords.findIndex((p) => p.id === id && p.workspaceId === workspaceId);
+    if (idx === -1) {
+      throw new NotFoundException(`Partner record #${id} not found.`);
+    }
+    this.partnerRecords.splice(idx, 1);
+    this.records = this.records.filter((r) => !(r.id === id && r.workspaceId === workspaceId));
+    this.followUps = this.followUps.filter((f) => !(f.recordId === id && f.workspaceId === workspaceId));
+    this.interactions = this.interactions.filter((i) => !(i.recordId === id && i.workspaceId === workspaceId));
+  }
+
+  deleteBuyerRecord(workspaceId: string, id: string): void {
+    this.validateRealEstateWorkspace(workspaceId);
+    const idx = this.buyerRecords.findIndex((b) => b.id === id && b.workspaceId === workspaceId);
+    if (idx === -1) {
+      throw new NotFoundException(`Buyer record #${id} not found.`);
+    }
+    this.buyerRecords.splice(idx, 1);
+    this.records = this.records.filter((r) => !(r.id === id && r.workspaceId === workspaceId));
+    this.followUps = this.followUps.filter((f) => !(f.recordId === id && f.workspaceId === workspaceId));
+    this.interactions = this.interactions.filter((i) => !(i.recordId === id && i.workspaceId === workspaceId));
+  }
+
+  deleteFollowUp(workspaceId: string, id: string): void {
+    const idx = this.followUps.findIndex((f) => f.id === id && f.workspaceId === workspaceId);
+    if (idx === -1) {
+      throw new NotFoundException(`Follow-up #${id} not found.`);
+    }
+    this.followUps.splice(idx, 1);
+  }
 }
 
 

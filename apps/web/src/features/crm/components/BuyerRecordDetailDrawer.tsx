@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { useOptionalQueryClient } from '@/hooks/useOptionalQueryClient';
+import { Trash2 } from 'lucide-react';
 import {
   RealEstateBuyerRecord,
   RealEstateBuyerStage,
@@ -8,8 +10,11 @@ import {
   BuyerPurchasePurpose,
 } from '@corviin-hub/shared';
 import { Drawer } from '@/components/ui/Drawer';
+import { ConfirmDialog } from '@/components/ui/Dialog';
 import { Button } from '@/components/ui/Button';
 import { Textarea } from '@/components/ui/Textarea';
+import { deleteBuyerRecord } from '@/services/crm';
+import { useAppStore } from '@/lib/store';
 import {
   BUYER_STAGE_ORDER,
   BUYER_STAGE_LABELS,
@@ -44,11 +49,28 @@ export const BuyerRecordDetailDrawer: React.FC<BuyerRecordDetailDrawerProps> = (
   onQuickAdvanceStage,
   onAddNote,
 }) => {
+  const queryClient = useOptionalQueryClient();
+  const selectedWorkspaceId = useAppStore((s) => s.selectedWorkspaceId) || 'ws-real-0002-0000-000000000002';
   const [activeTab, setActiveTab] = useState<'overview' | 'shared-properties' | 'site-visits' | 'tasks' | 'history'>('overview');
   const [noteText, setNoteText] = useState('');
   const [isSubmittingNote, setIsSubmittingNote] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   if (!buyer) return null;
+
+  const handleDelete = async () => {
+    setIsDeleting(true);
+    try {
+      await deleteBuyerRecord(buyer.workspaceId || selectedWorkspaceId, buyer.id);
+      await queryClient?.invalidateQueries({ queryKey: ['crm'] });
+      await queryClient?.invalidateQueries({ queryKey: ['crm-buyers'] });
+      await queryClient?.invalidateQueries({ queryKey: ['dashboard'] });
+      onClose();
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   const b = buyer as any;
   const displayName = b.customerName || b.fullName || 'Unnamed Buyer';
@@ -106,6 +128,20 @@ export const BuyerRecordDetailDrawer: React.FC<BuyerRecordDetailDrawerProps> = (
       title={displayName}
       subtitle={b.phone ? `Phone: ${b.phone}` : undefined}
       size="xl"
+      footer={
+        <div className="flex items-center justify-between w-full">
+          <Button
+            variant="danger"
+            size="sm"
+            onClick={() => setConfirmDeleteOpen(true)}
+          >
+            <Trash2 size={14} className="mr-1.5" /> Delete Buyer
+          </Button>
+          <Button variant="secondary" size="sm" onClick={onClose}>
+            Close
+          </Button>
+        </div>
+      }
     >
       <div className="space-y-5 pb-8 text-xs text-ch-text-primary">
         {/* ============================================================
@@ -687,6 +723,17 @@ export const BuyerRecordDetailDrawer: React.FC<BuyerRecordDetailDrawerProps> = (
           </div>
         )}
       </div>
+
+      <ConfirmDialog
+        open={confirmDeleteOpen}
+        onClose={() => setConfirmDeleteOpen(false)}
+        onConfirm={handleDelete}
+        title="Delete Buyer Record"
+        description={`Are you sure you want to permanently delete "${displayName}"? This action cannot be undone.`}
+        confirmLabel="Delete Buyer"
+        danger
+        loading={isDeleting}
+      />
     </Drawer>
   );
 };

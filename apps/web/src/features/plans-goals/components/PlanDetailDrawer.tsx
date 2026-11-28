@@ -1,10 +1,13 @@
 import React, { useState } from 'react';
+import { useOptionalQueryClient } from '@/hooks/useOptionalQueryClient';
 import type { PlanItem, MilestoneItem } from '@corviin-hub/shared';
 import { Drawer } from '@/components/ui/Drawer';
+import { ConfirmDialog } from '@/components/ui/Dialog';
 import { Button } from '@/components/ui/Button';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { PriorityIndicator } from '@/components/ui/PriorityIndicator';
 import { Avatar } from '@/components/ui/Avatar';
+import { deletePlan } from '@/services/plans-goals';
 import { formatDate, formatDateTime } from '@/features/tasks/utils/task-utils';
 import {
   Compass,
@@ -17,6 +20,7 @@ import {
   Clock,
   CheckCircle2,
   ListTodo,
+  Trash2,
 } from 'lucide-react';
 
 interface PlanDetailDrawerProps {
@@ -36,11 +40,26 @@ export function PlanDetailDrawer({
   onAddMilestone,
   onInspectGoal,
 }: PlanDetailDrawerProps) {
+  const queryClient = useOptionalQueryClient();
   const [newMilestoneTitle, setNewMilestoneTitle] = useState('');
   const [newMilestoneDueDate, setNewMilestoneDueDate] = useState('');
   const [addingMilestone, setAddingMilestone] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   if (!plan) return null;
+
+  const handleDelete = async () => {
+    setIsDeleting(true);
+    try {
+      await deletePlan(plan.id);
+      await queryClient?.invalidateQueries({ queryKey: ['plans-goals'] });
+      await queryClient?.invalidateQueries({ queryKey: ['plans'] });
+      onClose();
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   const totalMilestones = (plan.milestones || []).length;
   const completedMilestones = (plan.milestones || []).filter((m) => m.status === 'COMPLETED').length;
@@ -80,6 +99,20 @@ export function PlanDetailDrawer({
       title={plan.title}
       subtitle={`Operational Plan • ${plan.status}`}
       size="xl"
+      footer={
+        <div className="flex items-center justify-between w-full">
+          <Button
+            variant="danger"
+            size="sm"
+            onClick={() => setConfirmDeleteOpen(true)}
+          >
+            <Trash2 size={14} className="mr-1.5" /> Delete Plan
+          </Button>
+          <Button variant="secondary" size="sm" onClick={onClose}>
+            Close
+          </Button>
+        </div>
+      }
     >
       <div className="space-y-6 pb-12">
         {/* Header & Status */}
@@ -355,6 +388,17 @@ export function PlanDetailDrawer({
           </div>
         </div>
       </div>
+
+      <ConfirmDialog
+        open={confirmDeleteOpen}
+        onClose={() => setConfirmDeleteOpen(false)}
+        onConfirm={handleDelete}
+        title="Delete Execution Plan"
+        description={`Are you sure you want to permanently delete "${plan.title}"? This action cannot be undone.`}
+        confirmLabel="Delete Plan"
+        danger
+        loading={isDeleting}
+      />
     </Drawer>
   );
 }

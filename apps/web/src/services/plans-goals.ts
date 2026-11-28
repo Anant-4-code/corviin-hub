@@ -93,3 +93,18 @@ export async function updatePlanMilestone(
   return res.data;
 }
 
+export async function deleteGoal(id: string): Promise<void> {
+  await api.delete(`/plans-goals/goals/${id}`);
+}
+
+export async function deletePlan(id: string): Promise<void> {
+  await api.delete(`/plans-goals/plans/${id}`);
+}
+
+export async function deletePlanMilestone(planId: string, milestoneId: string): Promise<PlanItem> {
+  const res = await api.delete<ApiResponse<PlanItem>>(
+    `/plans-goals/plans/${planId}/milestones/${milestoneId}`,
+  );
+  return res.data;
+}
+

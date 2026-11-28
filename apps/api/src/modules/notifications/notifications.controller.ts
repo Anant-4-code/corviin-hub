@@ -3,6 +3,7 @@ import {
   Get,
   Patch,
   Post,
+  Delete,
   Body,
   Param,
   Query,
@@ -126,5 +127,20 @@ export class NotificationsController {
   @ApiOperation({ summary: 'Emit domain audit event and evaluate notification delivery rules' })
   emitEvent(@Body() dto: EmitEventDto): { eventId: string; notificationId?: string } {
     return this.notificationsService.emitEvent(dto);
+  }
+
+  @Delete(':id')
+  @ApiOperation({ summary: 'Delete a notification permanently' })
+  deleteNotification(
+    @Param('id') id: string,
+    @Query('workspaceId') queryWs?: string,
+    @Headers('x-workspace-id') headerWs?: string,
+  ) {
+    const workspaceId = queryWs || headerWs;
+    if (!workspaceId) {
+      throw new BadRequestException('workspaceId is required.');
+    }
+    this.notificationsService.deleteNotification(workspaceId, id);
+    return { status: 'ok', message: 'Notification deleted.' };
   }
 }

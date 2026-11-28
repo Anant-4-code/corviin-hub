@@ -3,6 +3,7 @@ import {
   Get,
   Post,
   Patch,
+  Delete,
   Param,
   Body,
   Query,
@@ -224,5 +225,40 @@ export class PlansGoalsController {
     const { workspaceId, actorName } = this.getContext(headerWs, headerProf);
     const data = this.service.updateMilestone(id, milestoneId, workspaceId, dto, actorName);
     return { data, message: 'Milestone updated successfully.' };
+  }
+
+  @Delete('goals/:id')
+  @ApiOperation({ summary: 'Delete a goal permanently' })
+  deleteGoal(
+    @Param('id') id: string,
+    @Headers('x-workspace-id') headerWs?: string,
+  ) {
+    const { workspaceId } = this.getContext(headerWs);
+    this.service.deleteGoal(id, workspaceId);
+    return { status: 'ok', message: 'Goal deleted permanently.' };
+  }
+
+  @Delete('plans/:id')
+  @ApiOperation({ summary: 'Delete a plan permanently' })
+  deletePlan(
+    @Param('id') id: string,
+    @Headers('x-workspace-id') headerWs?: string,
+  ) {
+    const { workspaceId } = this.getContext(headerWs);
+    this.service.deletePlan(id, workspaceId);
+    return { status: 'ok', message: 'Plan deleted permanently.' };
+  }
+
+  @Delete('plans/:id/milestones/:milestoneId')
+  @ApiOperation({ summary: 'Delete a milestone from a plan' })
+  deleteMilestone(
+    @Param('id') id: string,
+    @Param('milestoneId') milestoneId: string,
+    @Headers('x-workspace-id') headerWs?: string,
+    @Headers('x-profile-id') headerProf?: string,
+  ) {
+    const { workspaceId, actorName } = this.getContext(headerWs, headerProf);
+    const data = this.service.deleteMilestone(id, milestoneId, workspaceId, actorName);
+    return { data, message: 'Milestone deleted.' };
   }
 }

@@ -21,10 +21,12 @@ import {
   createCampaignTask,
   fetchCampaignTasks,
   archiveCampaign,
+  deleteCampaign,
 } from '@/services/campaigns';
 import { Breadcrumbs } from '@/components/ui/Breadcrumbs';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { ConfirmDialog } from '@/components/ui/Dialog';
 import { Tabs } from '@/components/ui/Tabs';
 import { Card } from '@/components/ui/Card';
 import { LoadingState, ErrorState } from '@/components/ui/States';
@@ -42,6 +44,7 @@ import {
   CheckCircle2,
   Clock,
   ExternalLink,
+  Trash2,
 } from 'lucide-react';
 
 const NEXT_STAGE_MAP: Record<CampaignStage, CampaignStage | null> = {
@@ -66,6 +69,8 @@ export function CampaignDetailPage() {
   // Dialog State
   const [isAdvanceOpen, setIsAdvanceOpen] = useState(false);
   const [targetAdvanceStage, setTargetAdvanceStage] = useState<CampaignStage | null>(null);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   // Query Campaign Detail
   const {
@@ -246,10 +251,20 @@ export function CampaignDetailPage() {
               variant="ghost"
               size="sm"
               onClick={handleArchive}
-              className="text-xs h-8 text-ch-text-muted hover:text-danger hover:bg-danger/10 gap-1.5"
+              className="text-xs h-8 text-ch-text-muted hover:text-warning hover:bg-warning/10 gap-1.5"
             >
               <Archive size={14} />
               <span>Archive</span>
+            </Button>
+
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setConfirmDeleteOpen(true)}
+              className="text-xs h-8 text-danger hover:bg-danger/10 gap-1.5"
+            >
+              <Trash2 size={14} />
+              <span>Delete</span>
             </Button>
           </div>
         </div>
@@ -407,6 +422,28 @@ export function CampaignDetailPage() {
           onConfirm={handleAdvanceStage}
         />
       )}
+
+      <ConfirmDialog
+        open={confirmDeleteOpen}
+        onClose={() => setConfirmDeleteOpen(false)}
+        onConfirm={async () => {
+          setIsDeleting(true);
+          try {
+            await deleteCampaign(workspaceId, campaign.id);
+            await queryClient.invalidateQueries({ queryKey: ['campaigns'] });
+            await queryClient.invalidateQueries({ queryKey: ['calendar-content'] });
+            await queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+            navigate('/app/campaigns');
+          } finally {
+            setIsDeleting(false);
+          }
+        }}
+        title="Delete Campaign"
+        description={`Are you sure you want to permanently delete "${campaign.title}"? This action cannot be undone.`}
+        confirmLabel="Delete Campaign"
+        danger
+        loading={isDeleting}
+      />
     </div>
   );
 }

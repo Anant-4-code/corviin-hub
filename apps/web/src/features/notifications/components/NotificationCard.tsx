@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useOptionalQueryClient } from '@/hooks/useOptionalQueryClient';
 import {
   CheckSquare,
   Users2,
@@ -10,8 +11,11 @@ import {
   Settings,
   Bell,
   ArrowRight,
+  Trash2,
 } from 'lucide-react';
 import type { InAppNotificationItem } from '@corviin-hub/shared';
+import { deleteNotification } from '@/services/notifications';
+import { useAppStore } from '@/lib/store';
 import { formatRelativeTime, formatExactDateTime } from './notification-constants';
 
 interface NotificationCardProps {
@@ -23,6 +27,19 @@ export const NotificationCard: React.FC<NotificationCardProps> = ({
   notification,
   onToggleRead,
 }) => {
+  const queryClient = useOptionalQueryClient();
+  const selectedWorkspaceId = useAppStore((s) => s.selectedWorkspaceId) || 'ws-tech-0001-0000-000000000001';
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  const handleDelete = async () => {
+    setIsDeleting(true);
+    try {
+      await deleteNotification(notification.workspaceId || selectedWorkspaceId, notification.id);
+      await queryClient?.invalidateQueries({ queryKey: ['notifications'] });
+    } finally {
+      setIsDeleting(false);
+    }
+  };
   const getDomainConfig = () => {
     switch (notification.entityType) {
       case 'TASK':
@@ -195,6 +212,17 @@ export const NotificationCard: React.FC<NotificationCardProps> = ({
           <span>Open</span>
           <ArrowRight size={13} />
         </Link>
+
+        <button
+          type="button"
+          onClick={handleDelete}
+          disabled={isDeleting}
+          className="p-2 rounded text-danger hover:bg-danger/10 border border-transparent hover:border-danger/30 min-h-[38px] min-w-[38px] flex items-center justify-center transition-none cursor-pointer"
+          title="Delete notification"
+          aria-label="Delete notification"
+        >
+          <Trash2 size={14} />
+        </button>
       </div>
     </div>
   );

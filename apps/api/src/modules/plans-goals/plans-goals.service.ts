@@ -396,6 +396,57 @@ export class PlansGoalsService {
     return milestone;
   }
 
+  deleteGoal(id: string, workspaceId: string): void {
+    const idx = this.goals.findIndex((g) => g.id === id && g.workspaceId === workspaceId);
+    if (idx === -1) {
+      throw new NotFoundException(`Goal "${id}" not found in this workspace`);
+    }
+    this.goals.splice(idx, 1);
+    // Unlink from any plans referencing this goal
+    this.plans.forEach((p) => {
+      if (p.workspaceId === workspaceId && p.goalId === id) {
+        p.goalId = undefined;
+        p.goalTitle = undefined;
+      }
+    });
+  }
+
+  deletePlan(id: string, workspaceId: string): void {
+    const idx = this.plans.findIndex((p) => p.id === id && p.workspaceId === workspaceId);
+    if (idx === -1) {
+      throw new NotFoundException(`Plan "${id}" not found in this workspace`);
+    }
+    this.plans.splice(idx, 1);
+    // Unlink from any goals referencing this plan
+    this.goals.forEach((g) => {
+      if (g.workspaceId === workspaceId && g.linkedPlanIds) {
+        g.linkedPlanIds = g.linkedPlanIds.filter((pid) => pid !== id);
+      }
+    });
+  }
+
+  deleteMilestone(planId: string, milestoneId: string, workspaceId: string, actorName: string): PlanItem {
+    const plan = this.plans.find((p) => p.id === planId && p.workspaceId === workspaceId);
+    if (!plan) {
+      throw new NotFoundException(`Plan "${planId}" not found in this workspace`);
+    }
+    const idx = plan.milestones.findIndex((m) => m.id === milestoneId);
+    if (idx === -1) {
+      throw new NotFoundException(`Milestone "${milestoneId}" not found in this plan`);
+    }
+    const [removed] = plan.milestones.splice(idx, 1);
+    this.recalculatePlanProgress(plan);
+    const now = new Date().toISOString();
+    plan.updatedAt = now;
+    plan.activity.unshift({
+      id: `act-${Math.random().toString(36).substring(2, 8)}`,
+      action: `deleted milestone "${removed.title}"`,
+      actorName,
+      timestamp: now,
+    });
+    return plan;
+  }
+
   private recalculatePlanProgress(plan: PlanItem) {
     if (plan.progressMode === ProgressMode.MILESTONE_DERIVED) {
       if (plan.milestones.length === 0) {
