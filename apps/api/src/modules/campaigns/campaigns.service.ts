@@ -1,4 +1,12 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+  Logger,
+  Optional,
+  OnModuleInit,
+} from '@nestjs/common';
+import { PrismaService } from '../../prisma/prisma.service';
 import {
   CampaignItem,
   ContentEventItem,
@@ -37,10 +45,360 @@ const STAGE_LABELS: Record<CampaignStage, string> = {
 };
 
 @Injectable()
-export class CampaignsService {
-  constructor(private readonly tasksService: TasksService) {}
+export class CampaignsService implements OnModuleInit {
+  private readonly logger = new Logger(CampaignsService.name);
+  private writeChain: Promise<void> = Promise.resolve();
+
+  constructor(
+    private readonly tasksService: TasksService,
+    @Optional() private readonly prisma?: PrismaService,
+  ) {}
 
   private campaigns: CampaignItem[] = [];
+
+  async onModuleInit(): Promise<void> {
+    if (!this.prisma?.getConnectionStatus()) return;
+    try {
+      const rows = await this.prisma.campaign.findMany({
+        include: {
+          scripts: true,
+          footageChecklist: true,
+          stageHistory: true,
+          assetLinks: true,
+        },
+        orderBy: { createdAt: 'desc' },
+      });
+
+      const extRows = await this.prisma.auditEvent.findMany({
+        where: { entityType: 'CAMPAIGN_EXTENDED_STATE' },
+      });
+      const extMap = new Map<string, Record<string, any>>();
+      for (const ext of extRows) {
+        if (ext.newValues && typeof ext.newValues === 'object') {
+          extMap.set(ext.entityId, ext.newValues as Record<string, any>);
+        }
+      }
+
+      this.campaigns = rows.map((row) => {
+        const ext = extMap.get(row.id) || {};
+        return {
+          id: row.id,
+          workspaceId: row.workspaceId,
+          title: row.title,
+          description: row.description,
+          stage: row.stage as CampaignStage,
+          ownerId: row.ownerId,
+          startDate: row.startDate.toISOString(),
+          targetPublishDate: row.targetPublishDate.toISOString(),
+          actualPublishDate: row.actualPublishDate?.toISOString(),
+          platform: row.platform as ContentPlatform,
+          priority: row.priority as TaskPriority,
+          status: row.status as ContentStatus,
+          progressPercent: row.progressPercent,
+          objective: row.objective || undefined,
+          targetAudience: row.targetAudience || undefined,
+          conceptNotes: row.conceptNotes || undefined,
+          referenceLinks: row.referenceLinks || [],
+          finalTopic: row.finalTopic || undefined,
+          scriptApproved: row.scriptApproved,
+          scriptReviewerId: row.scriptReviewerId || undefined,
+          scripts: (row.scripts || []).map((s) => ({
+            id: s.id,
+            versionNumber: s.versionNumber,
+            content: s.content,
+            hook: s.hook || undefined,
+            shotBreakdown: s.shotBreakdown || undefined,
+            cta: s.cta || undefined,
+            caption: s.caption || undefined,
+            hashtags: s.hashtags || [],
+            authorId: s.authorId,
+            authorName: s.authorName,
+            status: s.status as ScriptVersion['status'],
+            feedback: s.feedback || undefined,
+            timestamp: s.timestamp.toISOString(),
+          })),
+          recordingDate: row.recordingDate?.toISOString(),
+          recordingLocation: row.recordingLocation || undefined,
+          footageChecklist: (row.footageChecklist || []).map((f) => ({
+            id: f.id,
+            label: f.label,
+            category: f.category as FootageChecklistItem['category'],
+            status: f.status as FootageChecklistItem['status'],
+            notes: f.notes || undefined,
+          })),
+          retakeNotes: row.retakeNotes || undefined,
+          editorId: row.editorId || undefined,
+          editingInstructions: row.editingInstructions || undefined,
+          aspectRatio: row.aspectRatio || undefined,
+          finalAssetApproved: row.finalAssetApproved,
+          finalAssetUrl: row.finalAssetUrl || undefined,
+          revisionRequests: row.revisionRequests || [],
+          scheduledDate: row.scheduledDate?.toISOString(),
+          publicUrl: row.publicUrl || undefined,
+          publishingOwnerId: row.publishingOwnerId || undefined,
+          publishedProofUrl: row.publishedProofUrl || undefined,
+          completionDate: row.completionDate?.toISOString(),
+          performanceNotes: row.performanceNotes || undefined,
+          assetLinks: (row.assetLinks || []).map((a) => ({
+            id: a.id,
+            assetId: a.assetId,
+            campaignId: a.campaignId,
+            workspaceId: a.workspaceId,
+            title: a.title,
+            fileName: a.fileName,
+            fileSize: a.fileSize,
+            mimeType: a.mimeType,
+            category: a.category as CampaignAssetLink['category'],
+            stage: a.stage as CampaignStage,
+            url: a.url,
+            uploadedBy: a.uploadedBy,
+            uploadedByName: a.uploadedByName,
+            isFinalApproved: a.isFinalApproved,
+            createdAt: a.createdAt.toISOString(),
+          })),
+          stageHistory: (row.stageHistory || []).map((h) => ({
+            id: h.id,
+            fromStage: h.fromStage as CampaignStage,
+            toStage: h.toStage as CampaignStage,
+            actorId: h.actorId,
+            actorName: h.actorName,
+            notes: h.notes || undefined,
+            timestamp: h.timestamp.toISOString(),
+          })),
+          workingTitle: ext.workingTitle,
+          conceptSummary: ext.conceptSummary,
+          targetPlatformNotes: ext.targetPlatformNotes,
+          ideaReviewedBy: ext.ideaReviewedBy,
+          scriptingData: ext.scriptingData,
+          recordingNotes: ext.recordingNotes,
+          editingRevisions: ext.editingRevisions,
+          publishingNotes: ext.publishingNotes,
+          publishChecklist: ext.publishChecklist,
+          campaignMetrics: ext.campaignMetrics,
+          contentItems: ext.contentItems || [],
+          rescheduleHistory: ext.rescheduleHistory || [],
+          activity: ext.activity || [],
+          createdAt: row.createdAt.toISOString(),
+          updatedAt: row.updatedAt.toISOString(),
+        };
+      });
+
+      this.logger.log(`Hydrated ${this.campaigns.length} campaigns from PostgreSQL.`);
+    } catch (err: any) {
+      this.logger.warn(`Failed to hydrate campaigns from PostgreSQL: ${err?.message || err}`);
+    }
+  }
+
+  private queuePersist(campaign: CampaignItem): void {
+    if (!this.prisma?.getConnectionStatus()) return;
+    const snapshot: CampaignItem = JSON.parse(JSON.stringify(campaign));
+    this.writeChain = this.writeChain
+      .then(() => this.persistCampaignSnapshot(snapshot))
+      .catch((err) => {
+        this.logger.error(`Failed to persist campaign ${snapshot.id}: ${err?.message || err}`);
+      });
+  }
+
+  private async persistCampaignSnapshot(c: CampaignItem): Promise<void> {
+    if (!this.prisma?.getConnectionStatus()) return;
+
+    await this.prisma.campaign.upsert({
+      where: { id: c.id },
+      create: {
+        id: c.id,
+        workspaceId: c.workspaceId,
+        title: c.title,
+        description: c.description,
+        stage: c.stage,
+        ownerId: c.ownerId,
+        startDate: new Date(c.startDate),
+        targetPublishDate: new Date(c.targetPublishDate),
+        actualPublishDate: c.actualPublishDate ? new Date(c.actualPublishDate) : null,
+        platform: c.platform,
+        priority: c.priority,
+        status: c.status,
+        progressPercent: c.progressPercent,
+        objective: c.objective ?? null,
+        targetAudience: c.targetAudience ?? null,
+        conceptNotes: c.conceptNotes ?? null,
+        referenceLinks: c.referenceLinks || [],
+        finalTopic: c.finalTopic ?? null,
+        scriptApproved: Boolean(c.scriptApproved),
+        scriptReviewerId: c.scriptReviewerId ?? null,
+        recordingDate: c.recordingDate ? new Date(c.recordingDate) : null,
+        recordingLocation: c.recordingLocation ?? null,
+        retakeNotes: c.retakeNotes ?? null,
+        editorId: c.editorId ?? null,
+        editingInstructions: c.editingInstructions ?? null,
+        aspectRatio: c.aspectRatio ?? null,
+        finalAssetApproved: Boolean(c.finalAssetApproved),
+        finalAssetUrl: c.finalAssetUrl ?? null,
+        revisionRequests: c.revisionRequests || [],
+        scheduledDate: c.scheduledDate ? new Date(c.scheduledDate) : null,
+        publicUrl: c.publicUrl ?? null,
+        publishingOwnerId: c.publishingOwnerId ?? null,
+        publishedProofUrl: c.publishedProofUrl ?? null,
+        completionDate: c.completionDate ? new Date(c.completionDate) : null,
+        performanceNotes: c.performanceNotes ?? null,
+        createdAt: new Date(c.createdAt),
+      },
+      update: {
+        title: c.title,
+        description: c.description,
+        stage: c.stage,
+        ownerId: c.ownerId,
+        startDate: new Date(c.startDate),
+        targetPublishDate: new Date(c.targetPublishDate),
+        actualPublishDate: c.actualPublishDate ? new Date(c.actualPublishDate) : null,
+        platform: c.platform,
+        priority: c.priority,
+        status: c.status,
+        progressPercent: c.progressPercent,
+        objective: c.objective ?? null,
+        targetAudience: c.targetAudience ?? null,
+        conceptNotes: c.conceptNotes ?? null,
+        referenceLinks: c.referenceLinks || [],
+        finalTopic: c.finalTopic ?? null,
+        scriptApproved: Boolean(c.scriptApproved),
+        scriptReviewerId: c.scriptReviewerId ?? null,
+        recordingDate: c.recordingDate ? new Date(c.recordingDate) : null,
+        recordingLocation: c.recordingLocation ?? null,
+        retakeNotes: c.retakeNotes ?? null,
+        editorId: c.editorId ?? null,
+        editingInstructions: c.editingInstructions ?? null,
+        aspectRatio: c.aspectRatio ?? null,
+        finalAssetApproved: Boolean(c.finalAssetApproved),
+        finalAssetUrl: c.finalAssetUrl ?? null,
+        revisionRequests: c.revisionRequests || [],
+        scheduledDate: c.scheduledDate ? new Date(c.scheduledDate) : null,
+        publicUrl: c.publicUrl ?? null,
+        publishingOwnerId: c.publishingOwnerId ?? null,
+        publishedProofUrl: c.publishedProofUrl ?? null,
+        completionDate: c.completionDate ? new Date(c.completionDate) : null,
+        performanceNotes: c.performanceNotes ?? null,
+      },
+    });
+
+    await this.prisma.campaignScript.deleteMany({ where: { campaignId: c.id } });
+    if (c.scripts && c.scripts.length > 0) {
+      await this.prisma.campaignScript.createMany({
+        data: c.scripts.map((s) => ({
+          id: s.id,
+          campaignId: c.id,
+          versionNumber: s.versionNumber,
+          content: s.content,
+          hook: s.hook ?? null,
+          shotBreakdown: s.shotBreakdown ?? null,
+          cta: s.cta ?? null,
+          caption: s.caption ?? null,
+          hashtags: s.hashtags || [],
+          authorId: s.authorId,
+          authorName: s.authorName,
+          status: s.status,
+          feedback: s.feedback ?? null,
+          timestamp: new Date(s.timestamp),
+        })),
+      });
+    }
+
+    await this.prisma.campaignFootageItem.deleteMany({ where: { campaignId: c.id } });
+    if (c.footageChecklist && c.footageChecklist.length > 0) {
+      await this.prisma.campaignFootageItem.createMany({
+        data: c.footageChecklist.map((f) => ({
+          id: f.id,
+          campaignId: c.id,
+          label: f.label,
+          category: f.category,
+          status: f.status,
+          notes: f.notes ?? null,
+        })),
+      });
+    }
+
+    await this.prisma.campaignStageHistory.deleteMany({ where: { campaignId: c.id } });
+    if (c.stageHistory && c.stageHistory.length > 0) {
+      await this.prisma.campaignStageHistory.createMany({
+        data: c.stageHistory.map((h) => ({
+          id: h.id,
+          campaignId: c.id,
+          fromStage: h.fromStage,
+          toStage: h.toStage,
+          actorId: h.actorId,
+          actorName: h.actorName,
+          notes: h.notes ?? null,
+          timestamp: new Date(h.timestamp),
+        })),
+      });
+    }
+
+    await this.prisma.campaignAssetLink.deleteMany({ where: { campaignId: c.id } });
+    if (c.assetLinks && c.assetLinks.length > 0) {
+      await this.prisma.campaignAssetLink.createMany({
+        data: c.assetLinks.map((a) => ({
+          id: a.id,
+          campaignId: c.id,
+          assetId: a.assetId,
+          workspaceId: a.workspaceId,
+          title: a.title,
+          fileName: a.fileName,
+          fileSize: a.fileSize,
+          mimeType: a.mimeType,
+          category: a.category,
+          stage: a.stage,
+          url: a.url,
+          uploadedBy: a.uploadedBy,
+          uploadedByName: a.uploadedByName,
+          isFinalApproved: Boolean(a.isFinalApproved),
+          createdAt: new Date(a.createdAt),
+        })),
+      });
+    }
+
+    const extendedPayload = {
+      workingTitle: c.workingTitle ?? null,
+      conceptSummary: c.conceptSummary ?? null,
+      targetPlatformNotes: c.targetPlatformNotes ?? null,
+      ideaReviewedBy: c.ideaReviewedBy ?? null,
+      scriptingData: c.scriptingData ?? null,
+      recordingNotes: c.recordingNotes ?? null,
+      editingRevisions: c.editingRevisions ?? null,
+      publishingNotes: c.publishingNotes ?? null,
+      publishChecklist: c.publishChecklist ?? null,
+      campaignMetrics: c.campaignMetrics ?? null,
+      contentItems: c.contentItems ?? [],
+      rescheduleHistory: c.rescheduleHistory ?? [],
+      activity: c.activity ?? [],
+    };
+
+    await this.prisma.auditEvent.upsert({
+      where: { id: `cmp-ext-${c.id}` },
+      create: {
+        id: `cmp-ext-${c.id}`,
+        workspaceId: c.workspaceId,
+        actorId: c.ownerId || 'system',
+        actorName: 'Campaign Workspace',
+        entityType: 'CAMPAIGN_EXTENDED_STATE',
+        entityId: c.id,
+        action: 'UPDATED',
+        newValues: extendedPayload as any,
+      },
+      update: {
+        newValues: extendedPayload as any,
+      },
+    });
+  }
+
+  private queueDelete(id: string): void {
+    if (!this.prisma?.getConnectionStatus()) return;
+    this.writeChain = this.writeChain
+      .then(async () => {
+        await this.prisma!.campaign.deleteMany({ where: { id } });
+        await this.prisma!.auditEvent.deleteMany({ where: { id: `cmp-ext-${id}` } });
+      })
+      .catch((err) => {
+        this.logger.error(`Failed to delete campaign ${id}: ${err?.message || err}`);
+      });
+  }
 
   private calculateProgress(campaign: CampaignItem): number {
     if (campaign.stage === CampaignStage.POSTING_COMPLETION && campaign.status === ContentStatus.PUBLISHED) {
@@ -201,6 +559,7 @@ export class CampaignsService {
     };
 
     this.campaigns.unshift(campaign);
+    this.queuePersist(campaign);
     return campaign;
   }
 
@@ -218,6 +577,7 @@ export class CampaignsService {
 
     campaign.progressPercent = this.calculateProgress(campaign);
     campaign.updatedAt = new Date().toISOString();
+    this.queuePersist(campaign);
     return campaign;
   }
 
@@ -301,6 +661,7 @@ export class CampaignsService {
       details: dto.notes || `Progressed from ${fromLabel} to ${toLabel}`,
     });
 
+    this.queuePersist(campaign);
     return campaign;
   }
 
@@ -345,6 +706,7 @@ export class CampaignsService {
       details: dto.revisionNote || `Added script version ${nextVer}`,
     });
 
+    this.queuePersist(campaign);
     return version;
   }
 
@@ -384,6 +746,7 @@ export class CampaignsService {
       details: dto.feedback || `Script status updated to ${dto.status === 'APPROVED' ? 'Approved' : 'Changes Requested'}`,
     });
 
+    this.queuePersist(campaign);
     return script;
   }
 
@@ -409,6 +772,7 @@ export class CampaignsService {
       details: `Updated ${dto.items.length} shot checklist items`,
     });
 
+    this.queuePersist(campaign);
     return campaign.footageChecklist;
   }
 
@@ -467,6 +831,7 @@ export class CampaignsService {
       details: `Linked "${dto.title}" in ${STAGE_LABELS[dto.stage] || dto.stage}`,
     });
 
+    this.queuePersist(campaign);
     return link;
   }
 
@@ -489,6 +854,7 @@ export class CampaignsService {
       timestamp: new Date().toISOString(),
       details: `Unlinked "${removed.title}". (File remains in global library)`,
     });
+    this.queuePersist(campaign);
   }
 
   // ==========================================
@@ -538,6 +904,7 @@ export class CampaignsService {
       details: `Added task "${dto.title}" in ${stageLabel}`,
     });
 
+    this.queuePersist(campaign);
     return created;
   }
 
@@ -561,6 +928,7 @@ export class CampaignsService {
       details: 'Campaign archived and closed.',
     });
 
+    this.queuePersist(campaign);
     return campaign;
   }
 
@@ -592,6 +960,7 @@ export class CampaignsService {
 
     campaign.contentItems.push(event);
     campaign.updatedAt = now;
+    this.queuePersist(campaign);
     return event;
   }
 
@@ -627,6 +996,7 @@ export class CampaignsService {
           details: `Rescheduled "${event.title}" to ${dto.newDate}. Reason: ${dto.reason}`,
         });
         campaign.updatedAt = now;
+        this.queuePersist(campaign);
 
         return event;
       }
@@ -666,6 +1036,7 @@ export class CampaignsService {
           details: `Published "${event.title}". URL: ${dto.publicUrl}`,
         });
         campaign.updatedAt = now;
+        this.queuePersist(campaign);
 
         return event;
       }
@@ -689,6 +1060,7 @@ export class CampaignsService {
       throw new NotFoundException(`Campaign ${id} not found in workspace ${workspaceId}`);
     }
     this.campaigns.splice(idx, 1);
+    this.queueDelete(id);
   }
 
   deleteContentEvent(workspaceId: string, eventId: string): void {
@@ -698,6 +1070,7 @@ export class CampaignsService {
       if (idx !== -1) {
         campaign.contentItems.splice(idx, 1);
         campaign.updatedAt = new Date().toISOString();
+        this.queuePersist(campaign);
         return;
       }
     }

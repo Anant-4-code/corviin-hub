@@ -280,6 +280,7 @@ export function CampaignDetailPage() {
         title="Campaign not found"
         message="This campaign could not be loaded or belongs to another workspace."
         onRetry={() => refetch()}
+        onBack={() => navigate('/app/campaigns')}
       />
     );
   }
