@@ -21,6 +21,7 @@ import {
   Clock,
   Check,
   Briefcase,
+  Edit2,
 } from 'lucide-react';
 import {
   STAGE_META_MAP,
@@ -36,6 +37,7 @@ interface CampaignDetailHeaderProps {
   saveStatus: CampaignSaveStatus;
   onAdvanceStageClick: (targetStage: CampaignStage) => void;
   onMarkCompletedClick?: () => void;
+  onEditClick?: () => void;
   onArchiveClick: () => void;
   onDeleteClick: () => void;
   isBusy?: boolean;
@@ -48,6 +50,7 @@ export function CampaignDetailHeader({
   saveStatus,
   onAdvanceStageClick,
   onMarkCompletedClick,
+  onEditClick,
   onArchiveClick,
   onDeleteClick,
   isBusy = false,
@@ -182,6 +185,18 @@ export function CampaignDetailHeader({
 
         {/* Actions */}
         <div className="flex items-center flex-wrap gap-2 shrink-0">
+          {onEditClick && (
+            <Button
+              size="md"
+              variant="secondary"
+              disabled={isBusy}
+              onClick={onEditClick}
+              className="min-h-[42px]"
+            >
+              <Edit2 size={14} />
+              <span>Edit</span>
+            </Button>
+          )}
           {!isArchived && stageMeta.nextStage && stageMeta.nextCtaLabel && (
             <Button
               size="md"

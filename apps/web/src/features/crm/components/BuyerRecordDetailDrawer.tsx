@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useOptionalQueryClient } from '@/hooks/useOptionalQueryClient';
-import { Trash2 } from 'lucide-react';
+import { Trash2, Edit2 } from 'lucide-react';
 import {
   RealEstateBuyerRecord,
   RealEstateBuyerStage,
@@ -13,7 +13,8 @@ import { Drawer } from '@/components/ui/Drawer';
 import { ConfirmDialog } from '@/components/ui/Dialog';
 import { Button } from '@/components/ui/Button';
 import { Textarea } from '@/components/ui/Textarea';
-import { deleteBuyerRecord } from '@/services/crm';
+import { deleteBuyerRecord, updateBuyerRecord } from '@/services/crm';
+import { EditBuyerRecordDialog } from './EditBuyerRecordDialog';
 import { useAppStore } from '@/lib/store';
 import {
   BUYER_STAGE_ORDER,
@@ -56,6 +57,7 @@ export const BuyerRecordDetailDrawer: React.FC<BuyerRecordDetailDrawerProps> = (
   const [isSubmittingNote, setIsSubmittingNote] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isEditOpen, setIsEditOpen] = useState(false);
 
   if (!buyer) return null;
 
@@ -137,9 +139,14 @@ export const BuyerRecordDetailDrawer: React.FC<BuyerRecordDetailDrawerProps> = (
           >
             <Trash2 size={14} className="mr-1.5" /> Delete Buyer
           </Button>
-          <Button variant="secondary" size="sm" onClick={onClose}>
-            Close
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button variant="secondary" size="sm" onClick={() => setIsEditOpen(true)}>
+              <Edit2 size={14} className="mr-1.5" /> Edit
+            </Button>
+            <Button variant="secondary" size="sm" onClick={onClose}>
+              Close
+            </Button>
+          </div>
         </div>
       }
     >
@@ -723,6 +730,18 @@ export const BuyerRecordDetailDrawer: React.FC<BuyerRecordDetailDrawerProps> = (
           </div>
         )}
       </div>
+
+      <EditBuyerRecordDialog
+        buyer={buyer}
+        open={isEditOpen}
+        onClose={() => setIsEditOpen(false)}
+        onSave={async (id, dto) => {
+          await updateBuyerRecord(buyer.workspaceId || selectedWorkspaceId, id, dto);
+          await queryClient?.invalidateQueries({ queryKey: ['crm'] });
+          await queryClient?.invalidateQueries({ queryKey: ['crm-buyers'] });
+          await queryClient?.invalidateQueries({ queryKey: ['dashboard'] });
+        }}
+      />
 
       <ConfirmDialog
         open={confirmDeleteOpen}

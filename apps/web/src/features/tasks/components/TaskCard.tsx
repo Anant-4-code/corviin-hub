@@ -119,7 +119,7 @@ export function TaskCard({
       <div className="flex items-center justify-between gap-2 pt-2 border-t border-ch-border" onClick={(e) => e.stopPropagation()}>
         <div className="text-xs text-ch-text-secondary truncate">
           {task.assigneeName ? (
-            <span>For <strong className="text-ch-text-primary font-medium">{task.assigneeName}</strong></span>
+            <span>For <strong className="text-ch-text-primary font-medium">{task.assigneeNames && task.assigneeNames.length > 1 ? task.assigneeNames.join(', ') : task.assigneeName}</strong></span>
           ) : (
             <span>Unassigned</span>
           )}

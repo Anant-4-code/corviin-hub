@@ -130,7 +130,7 @@ export class TasksController {
       {
         ...dto,
         workspaceId: dto.workspaceId || workspaceId,
-        assigneeId: dto.assigneeId || profileId,
+        assigneeId: dto.assigneeId || dto.assigneeIds?.[0] || profileId,
       },
       profileId,
       actorName,

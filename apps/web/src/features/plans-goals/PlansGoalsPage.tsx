@@ -500,6 +500,7 @@ export function PlansGoalsPage() {
       {/* Plan Detail Drawer */}
       <PlanDetailDrawer
         plan={selectedPlan}
+        goals={allGoals}
         open={isPlanDetailOpen}
         onClose={() => setIsPlanDetailOpen(false)}
         onToggleMilestoneStatus={handleToggleMilestone}

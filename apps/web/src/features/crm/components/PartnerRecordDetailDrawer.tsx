@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useOptionalQueryClient } from '@/hooks/useOptionalQueryClient';
-import { Trash2 } from 'lucide-react';
+import { Trash2, Edit2 } from 'lucide-react';
 import {
   RealEstatePartnerRecord,
   RealEstatePartnerStage,
@@ -10,7 +10,8 @@ import { Drawer } from '@/components/ui/Drawer';
 import { ConfirmDialog } from '@/components/ui/Dialog';
 import { Button } from '@/components/ui/Button';
 import { Textarea } from '@/components/ui/Textarea';
-import { deletePartnerRecord } from '@/services/crm';
+import { deletePartnerRecord, updatePartnerRecord } from '@/services/crm';
+import { EditPartnerRecordDialog } from './EditPartnerRecordDialog';
 import { useAppStore } from '@/lib/store';
 import {
   PARTNER_TYPE_LABELS,
@@ -62,6 +63,7 @@ export const PartnerRecordDetailDrawer: React.FC<PartnerRecordDetailDrawerProps>
   const [isSubmittingNote, setIsSubmittingNote] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isEditOpen, setIsEditOpen] = useState(false);
 
   if (!partner) return null;
 
@@ -124,9 +126,14 @@ export const PartnerRecordDetailDrawer: React.FC<PartnerRecordDetailDrawerProps>
           >
             <Trash2 size={14} className="mr-1.5" /> Delete Partner
           </Button>
-          <Button variant="secondary" size="sm" onClick={onClose}>
-            Close
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button variant="secondary" size="sm" onClick={() => setIsEditOpen(true)}>
+              <Edit2 size={14} className="mr-1.5" /> Edit
+            </Button>
+            <Button variant="secondary" size="sm" onClick={onClose}>
+              Close
+            </Button>
+          </div>
         </div>
       }
     >
@@ -832,6 +839,18 @@ export const PartnerRecordDetailDrawer: React.FC<PartnerRecordDetailDrawerProps>
           </div>
         )}
       </div>
+
+      <EditPartnerRecordDialog
+        partner={partner}
+        open={isEditOpen}
+        onClose={() => setIsEditOpen(false)}
+        onSave={async (id, dto) => {
+          await updatePartnerRecord(partner.workspaceId || selectedWorkspaceId, id, dto);
+          await queryClient?.invalidateQueries({ queryKey: ['crm'] });
+          await queryClient?.invalidateQueries({ queryKey: ['crm-partners'] });
+          await queryClient?.invalidateQueries({ queryKey: ['dashboard'] });
+        }}
+      />
 
       <ConfirmDialog
         open={confirmDeleteOpen}

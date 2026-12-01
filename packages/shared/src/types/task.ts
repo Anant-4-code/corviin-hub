@@ -59,6 +59,8 @@ export interface TaskItem {
   priority: TaskPriority;
   assigneeId: string;
   assigneeName: string;
+  assigneeIds?: string[];
+  assigneeNames?: string[];
   creatorId: string;
   creatorName: string;
   plannedStart?: string;
@@ -84,6 +86,7 @@ export interface CreateTaskDto {
   title: string;
   workspaceId: string;
   assigneeId: string;
+  assigneeIds?: string[];
   deadline: string;
   description?: string;
   plannedStart?: string;
@@ -97,6 +100,7 @@ export interface UpdateTaskDto {
   description?: string;
   priority?: TaskPriority;
   assigneeId?: string;
+  assigneeIds?: string[];
   plannedStart?: string;
   deadline?: string;
 }
@@ -120,6 +124,7 @@ export interface BulkTaskActionDto {
   taskIds: string[];
   action: 'reassign' | 'set_priority' | 'complete';
   assigneeId?: string;
+  assigneeIds?: string[];
   priority?: TaskPriority;
   completionNote?: string;
 }

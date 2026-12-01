@@ -7,7 +7,8 @@ import { Button } from '@/components/ui/Button';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { PriorityIndicator } from '@/components/ui/PriorityIndicator';
 import { Avatar } from '@/components/ui/Avatar';
-import { deleteGoal } from '@/services/plans-goals';
+import { deleteGoal, updateGoal } from '@/services/plans-goals';
+import { EditGoalDialog } from './EditGoalDialog';
 import { formatDate, formatDateTime } from '@/features/tasks/utils/task-utils';
 import {
   Target,
@@ -19,6 +20,7 @@ import {
   Plus,
   Compass,
   Trash2,
+  Edit2,
 } from 'lucide-react';
 
 interface GoalDetailDrawerProps {
@@ -43,6 +45,7 @@ export function GoalDetailDrawer({
   const queryClient = useOptionalQueryClient();
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isEditOpen, setIsEditOpen] = useState(false);
 
   if (!goal) return null;
 
@@ -91,9 +94,14 @@ export function GoalDetailDrawer({
           >
             <Trash2 size={14} className="mr-1.5" /> Delete Goal
           </Button>
-          <Button variant="secondary" size="sm" onClick={onClose}>
-            Close
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button variant="secondary" size="sm" onClick={() => setIsEditOpen(true)}>
+              <Edit2 size={14} className="mr-1.5" /> Edit Goal
+            </Button>
+            <Button variant="secondary" size="sm" onClick={onClose}>
+              Close
+            </Button>
+          </div>
         </div>
       }
     >
@@ -308,6 +316,17 @@ export function GoalDetailDrawer({
           </div>
         </div>
       </div>
+
+      <EditGoalDialog
+        goal={goal}
+        open={isEditOpen}
+        onClose={() => setIsEditOpen(false)}
+        onSave={async (id, dto) => {
+          await updateGoal(id, dto);
+          await queryClient?.invalidateQueries({ queryKey: ['plans-goals'] });
+          await queryClient?.invalidateQueries({ queryKey: ['goals'] });
+        }}
+      />
 
       <ConfirmDialog
         open={confirmDeleteOpen}

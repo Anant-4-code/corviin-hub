@@ -8,7 +8,9 @@ import { StatusBadge } from '@/components/ui/StatusBadge';
 import { PriorityIndicator } from '@/components/ui/PriorityIndicator';
 import { CommentComposer } from '@/components/ui/CommentComposer';
 import { AttachmentList } from '@/components/ui/AttachmentList';
-import { deleteTask } from '@/services/tasks';
+import { deleteTask, updateTask } from '@/services/tasks';
+import { useProfiles } from '@/hooks/useProfiles';
+import { EditTaskDialog } from './EditTaskDialog';
 import { formatDateTime, formatDate, formatDuration, getStatusBadgeType, getStatusLabel } from '../utils/task-utils';
 import {
   Play,
@@ -18,6 +20,9 @@ import {
   Calendar,
   Clock,
   User,
+  Users,
+  Edit2,
+  Check,
   Plus,
   Paperclip,
   Activity,
@@ -58,13 +63,51 @@ export function TaskDetailDrawer({
   onAddAttachment,
 }: TaskDetailDrawerProps) {
   const queryClient = useOptionalQueryClient();
+  const { data: profiles = [] } = useProfiles();
   const [newChecklistText, setNewChecklistText] = useState('');
   const [addingChecklist, setAddingChecklist] = useState(false);
   const [activeTab, setActiveTab] = useState<'overview' | 'checklist' | 'activity' | 'comments'>('overview');
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isEditOpen, setIsEditOpen] = useState(false);
+  const [isReassigning, setIsReassigning] = useState(false);
+  const [selectedAssigneeIds, setSelectedAssigneeIds] = useState<string[]>([]);
+  const [savingAssignees, setSavingAssignees] = useState(false);
 
   if (!task) return null;
+
+  const currentAssigneeIds =
+    task.assigneeIds && task.assigneeIds.length > 0
+      ? task.assigneeIds
+      : task.assigneeId
+        ? [task.assigneeId]
+        : [];
+  const currentAssigneeDisplay =
+    task.assigneeNames && task.assigneeNames.length > 0
+      ? task.assigneeNames.join(', ')
+      : task.assigneeName || 'Assigned Member';
+
+  const handleOpenReassign = () => {
+    setSelectedAssigneeIds(currentAssigneeIds);
+    setIsReassigning(true);
+  };
+
+  const handleSaveAssignees = async () => {
+    if (selectedAssigneeIds.length === 0) return;
+    setSavingAssignees(true);
+    try {
+      await updateTask(task.id, {
+        assigneeId: selectedAssigneeIds[0],
+        assigneeIds: selectedAssigneeIds,
+      });
+      await queryClient?.invalidateQueries({ queryKey: ['tasks'] });
+      await queryClient?.invalidateQueries({ queryKey: ['dashboard'] });
+      await queryClient?.invalidateQueries({ queryKey: ['calendar'] });
+      setIsReassigning(false);
+    } finally {
+      setSavingAssignees(false);
+    }
+  };
 
   const handleDelete = async () => {
     setIsDeleting(true);
@@ -220,15 +263,25 @@ export function TaskDetailDrawer({
                 )}
               </>
             )}
-            <Button
-              variant="ghost"
-              size="sm"
-              className="text-danger hover:bg-danger/10 ml-auto"
-              onClick={() => setConfirmDeleteOpen(true)}
-            >
-              <Trash2 size={14} className="mr-1.5" />
-              Delete
-            </Button>
+            <div className="ml-auto flex items-center gap-1.5">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setIsEditOpen(true)}
+              >
+                <Edit2 size={14} className="mr-1.5" />
+                Edit
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-danger hover:bg-danger/10"
+                onClick={() => setConfirmDeleteOpen(true)}
+              >
+                <Trash2 size={14} className="mr-1.5" />
+                Delete
+              </Button>
+            </div>
           </div>
         </div>
 
@@ -358,14 +411,23 @@ export function TaskDetailDrawer({
 
             {/* SECTION 4: PEOPLE */}
             <div className="space-y-2">
-              <h2 className="text-xs font-semibold text-ch-text-secondary uppercase tracking-wider flex items-center gap-1.5">
-                <User size={13} /> People & Ownership
-              </h2>
+              <div className="flex items-center justify-between">
+                <h2 className="text-xs font-semibold text-ch-text-secondary uppercase tracking-wider flex items-center gap-1.5">
+                  <Users size={13} /> People & Ownership
+                </h2>
+                {!isReassigning && (
+                  <Button size="sm" variant="ghost" onClick={handleOpenReassign} className="text-xs h-7">
+                    <Edit2 size={12} className="mr-1" /> Reassign / Multi-Assign
+                  </Button>
+                )}
+              </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs bg-surface-muted/20 p-3 rounded border border-ch-border">
                 <div>
-                  <div className="text-ch-text-secondary">Assignee:</div>
+                  <div className="text-ch-text-secondary">
+                    {currentAssigneeIds.length > 1 ? `Assignees (${currentAssigneeIds.length}):` : 'Assignee:'}
+                  </div>
                   <div className="font-semibold text-ch-text-primary mt-0.5">
-                    {task.assigneeName || 'Assigned Member'}
+                    {currentAssigneeDisplay}
                   </div>
                 </div>
                 <div>
@@ -375,6 +437,50 @@ export function TaskDetailDrawer({
                   </div>
                 </div>
               </div>
+
+              {isReassigning && (
+                <div className="p-3 bg-surface-muted/30 rounded border border-ch-border space-y-2.5">
+                  <div className="text-xs font-medium text-ch-text-primary">
+                    Select one or more team members to assign:
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {profiles.map((p) => {
+                      const selected = selectedAssigneeIds.includes(p.id);
+                      return (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedAssigneeIds((prev) =>
+                              prev.includes(p.id)
+                                ? prev.length > 1
+                                  ? prev.filter((id) => id !== p.id)
+                                  : prev
+                                : [...prev, p.id],
+                            );
+                          }}
+                          className={`px-2.5 py-1 rounded text-xs font-medium border flex items-center gap-1 ${
+                            selected
+                              ? 'bg-accent text-white border-accent'
+                              : 'bg-surface text-ch-text-secondary border-ch-border hover:text-ch-text-primary'
+                          }`}
+                        >
+                          {selected && <Check size={12} />}
+                          {p.displayName} ({p.initials})
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="flex justify-end gap-2">
+                    <Button size="sm" variant="ghost" onClick={() => setIsReassigning(false)} disabled={savingAssignees}>
+                      Cancel
+                    </Button>
+                    <Button size="sm" variant="primary" onClick={handleSaveAssignees} disabled={savingAssignees || selectedAssigneeIds.length === 0}>
+                      {savingAssignees ? 'Saving...' : 'Save Assignees'}
+                    </Button>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* SECTION 6: LINKED RECORDS */}
@@ -625,6 +731,18 @@ export function TaskDetailDrawer({
           </div>
         )}
       </div>
+
+      <EditTaskDialog
+        task={task}
+        open={isEditOpen}
+        onClose={() => setIsEditOpen(false)}
+        onSave={async (id, dto) => {
+          await updateTask(id, dto);
+          await queryClient?.invalidateQueries({ queryKey: ['tasks'] });
+          await queryClient?.invalidateQueries({ queryKey: ['dashboard'] });
+          await queryClient?.invalidateQueries({ queryKey: ['calendar'] });
+        }}
+      />
 
       <ConfirmDialog
         open={confirmDeleteOpen}

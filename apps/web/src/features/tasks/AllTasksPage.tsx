@@ -663,11 +663,11 @@ export function AllTasksPage() {
       <CreateTaskDialog
         open={isCreateOpen}
         onClose={() => setIsCreateOpen(false)}
-        onCreateTask={async (dto) => {
+        onCreate={async (dto) => {
           await createTask(dto);
           invalidateTasks();
         }}
-        preselectedAssigneeId={selectedProfileId}
+        initialAssigneeId={selectedProfileId || undefined}
       />
 
       <RescheduleTaskDialog

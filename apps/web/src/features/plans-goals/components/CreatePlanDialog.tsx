@@ -37,6 +37,7 @@ export function CreatePlanDialog({
   const [startDate, setStartDate] = useState('');
   const [targetDate, setTargetDate] = useState('');
   const [priority, setPriority] = useState<TaskPriority>(TaskPriority.MEDIUM);
+  const [participantIds, setParticipantIds] = useState<string[]>([]);
 
   // Milestones
   const [milestones, setMilestones] = useState<Array<{ title: string; dueDate: string }>>([]);
@@ -53,6 +54,7 @@ export function CreatePlanDialog({
       setOwnerId(defaultOwnerId);
       setGoalId(preselectedGoalId || '');
       setPriority(TaskPriority.MEDIUM);
+      setParticipantIds(defaultOwnerId ? [defaultOwnerId] : []);
 
       const today = new Date();
       const inTwoMonths = new Date();
@@ -106,6 +108,7 @@ export function CreatePlanDialog({
         startDate: new Date(startDate).toISOString(),
         targetDate: new Date(targetDate).toISOString(),
         priority,
+        participantIds,
         milestones: milestones.map((m) => ({
           title: m.title,
           dueDate: new Date(m.dueDate).toISOString(),
@@ -213,6 +216,32 @@ export function CreatePlanDialog({
             />
           </FormField>
         </div>
+
+        <FormField label="Contributors / Team Members (Multi-select)">
+          <div className="flex flex-wrap gap-1.5 p-2 rounded border border-ch-border bg-surface-muted/20">
+            {profiles.map((p) => {
+              const selected = participantIds.includes(p.id);
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() =>
+                    setParticipantIds((prev) =>
+                      prev.includes(p.id) ? prev.filter((id) => id !== p.id) : [...prev, p.id],
+                    )
+                  }
+                  className={`px-2.5 py-1 rounded text-xs font-medium border ${
+                    selected
+                      ? 'bg-accent text-white border-accent'
+                      : 'bg-surface text-ch-text-secondary border-ch-border hover:text-ch-text-primary'
+                  }`}
+                >
+                  {p.displayName} ({p.initials})
+                </button>
+              );
+            })}
+          </div>
+        </FormField>
 
         {/* Checkpoint Milestones */}
         <div className="pt-2 border-t border-ch-border space-y-3">

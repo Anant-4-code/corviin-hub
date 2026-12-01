@@ -27,6 +27,7 @@ export function CreateGoalDialog({ open, onClose, onCreate }: CreateGoalDialogPr
   const [targetDate, setTargetDate] = useState('');
   const [priority, setPriority] = useState<TaskPriority>(TaskPriority.HIGH);
   const [progressMode, setProgressMode] = useState<ProgressMode>(ProgressMode.MANUAL);
+  const [participantIds, setParticipantIds] = useState<string[]>([]);
 
   // Optional metric
   const [hasMetric, setHasMetric] = useState(false);
@@ -45,6 +46,7 @@ export function CreateGoalDialog({ open, onClose, onCreate }: CreateGoalDialogPr
       setOwnerId(defaultOwnerId);
       setPriority(TaskPriority.HIGH);
       setProgressMode(ProgressMode.MANUAL);
+      setParticipantIds(defaultOwnerId ? [defaultOwnerId] : []);
 
       // Default target date to end of quarter
       const defaultDate = new Date();
@@ -87,6 +89,7 @@ export function CreateGoalDialog({ open, onClose, onCreate }: CreateGoalDialogPr
         targetDate: new Date(targetDate).toISOString(),
         priority,
         progressMode,
+        participantIds,
         metric: hasMetric && metricName.trim()
           ? {
               name: metricName.trim(),
@@ -187,6 +190,32 @@ export function CreateGoalDialog({ open, onClose, onCreate }: CreateGoalDialogPr
             />
           </FormField>
         </div>
+
+        <FormField label="Contributors / Team Members (Multi-select)">
+          <div className="flex flex-wrap gap-1.5 p-2 rounded border border-ch-border bg-surface-muted/20">
+            {profiles.map((p) => {
+              const selected = participantIds.includes(p.id);
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() =>
+                    setParticipantIds((prev) =>
+                      prev.includes(p.id) ? prev.filter((id) => id !== p.id) : [...prev, p.id],
+                    )
+                  }
+                  className={`px-2.5 py-1 rounded text-xs font-medium border ${
+                    selected
+                      ? 'bg-accent text-white border-accent'
+                      : 'bg-surface text-ch-text-secondary border-ch-border hover:text-ch-text-primary'
+                  }`}
+                >
+                  {p.displayName} ({p.initials})
+                </button>
+              );
+            })}
+          </div>
+        </FormField>
 
         {/* Metric Toggle */}
         <div className="pt-2 border-t border-ch-border space-y-3">

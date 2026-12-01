@@ -13,8 +13,10 @@ import { Plus, Trash2 } from 'lucide-react';
 interface CreateTaskDialogProps {
   open: boolean;
   onClose: () => void;
-  onCreate: (dto: CreateTaskDto) => Promise<void>;
+  onCreate?: (dto: CreateTaskDto) => Promise<void>;
+  onCreateTask?: (dto: CreateTaskDto) => Promise<void>;
   initialAssigneeId?: string;
+  preselectedAssigneeId?: string;
   defaultDeadline?: string;
 }
 
@@ -22,7 +24,9 @@ export function CreateTaskDialog({
   open,
   onClose,
   onCreate,
+  onCreateTask,
   initialAssigneeId,
+  preselectedAssigneeId,
   defaultDeadline,
 }: CreateTaskDialogProps) {
   const { data: profiles } = useProfiles();
@@ -31,7 +35,7 @@ export function CreateTaskDialog({
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [assigneeId, setAssigneeId] = useState('');
+  const [assigneeIds, setAssigneeIds] = useState<string[]>([]);
   const [priority, setPriority] = useState<TaskPriority>(TaskPriority.MEDIUM);
   const [plannedStart, setPlannedStart] = useState('');
   const [deadline, setDeadline] = useState('');
@@ -45,7 +49,8 @@ export function CreateTaskDialog({
     if (open) {
       setTitle('');
       setDescription('');
-      setAssigneeId(initialAssigneeId || selectedProfileId || (profiles && profiles[0]?.id) || '');
+      const defId = initialAssigneeId || preselectedAssigneeId || selectedProfileId || (profiles && profiles[0]?.id) || '';
+      setAssigneeIds(defId ? [defId] : []);
       setPriority(TaskPriority.MEDIUM);
       setPlannedStart('');
 
@@ -97,11 +102,22 @@ export function CreateTaskDialog({
     try {
       setSubmitting(true);
       setError('');
-      await onCreate({
+      const finalAssigneeIds =
+        assigneeIds.length > 0
+          ? assigneeIds
+          : [selectedProfileId || 'a1b2c3d4-e5f6-7890-abcd-ef1234567890'];
+
+      const submitFn = onCreate || onCreateTask;
+      if (!submitFn) {
+        throw new Error('Task creation handler is not configured.');
+      }
+
+      await submitFn({
         title: title.trim(),
         description: description.trim() || undefined,
         workspaceId: selectedWorkspaceId || 'ws-tech-0001-0000-000000000001',
-        assigneeId: assigneeId || selectedProfileId || 'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
+        assigneeId: finalAssigneeIds[0],
+        assigneeIds: finalAssigneeIds,
         priority,
         plannedStart: plannedStart ? new Date(plannedStart).toISOString() : undefined,
         deadline: new Date(deadline).toISOString(),
@@ -141,15 +157,34 @@ export function CreateTaskDialog({
         </FormField>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <FormField label="Assignee" required>
-            <Select
-              value={assigneeId}
-              onChange={(e) => setAssigneeId(e.target.value)}
-              options={(profiles || []).map((p) => ({
-                value: p.id,
-                label: `${p.displayName} (${p.initials})`,
-              }))}
-            />
+          <FormField label="Assignees (Multi-select)" required>
+            <div className="flex flex-wrap gap-1.5 p-2 rounded border border-ch-border bg-surface-muted/20">
+              {(profiles || []).map((p) => {
+                const selected = assigneeIds.includes(p.id);
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => {
+                      setAssigneeIds((prev) =>
+                        prev.includes(p.id)
+                          ? prev.length > 1
+                            ? prev.filter((id) => id !== p.id)
+                            : prev
+                          : [...prev, p.id],
+                      );
+                    }}
+                    className={`px-2.5 py-1 rounded text-xs font-medium border transition-colors ${
+                      selected
+                        ? 'bg-accent text-white border-accent'
+                        : 'bg-surface text-ch-text-secondary border-ch-border hover:text-ch-text-primary'
+                    }`}
+                  >
+                    {p.displayName} ({p.initials})
+                  </button>
+                );
+              })}
+            </div>
           </FormField>
 
           <FormField label="Priority" required>

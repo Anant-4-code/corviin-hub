@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
 import { useOptionalQueryClient } from '@/hooks/useOptionalQueryClient';
-import type { PlanItem, MilestoneItem } from '@corviin-hub/shared';
+import type { GoalItem, PlanItem, MilestoneItem } from '@corviin-hub/shared';
 import { Drawer } from '@/components/ui/Drawer';
 import { ConfirmDialog } from '@/components/ui/Dialog';
 import { Button } from '@/components/ui/Button';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { PriorityIndicator } from '@/components/ui/PriorityIndicator';
 import { Avatar } from '@/components/ui/Avatar';
-import { deletePlan } from '@/services/plans-goals';
+import { deletePlan, updatePlan } from '@/services/plans-goals';
+import { EditPlanDialog } from './EditPlanDialog';
 import { formatDate, formatDateTime } from '@/features/tasks/utils/task-utils';
 import {
   Compass,
@@ -21,10 +22,12 @@ import {
   CheckCircle2,
   ListTodo,
   Trash2,
+  Edit2,
 } from 'lucide-react';
 
 interface PlanDetailDrawerProps {
   plan: PlanItem | null;
+  goals?: GoalItem[];
   open: boolean;
   onClose: () => void;
   onToggleMilestoneStatus: (planId: string, milestoneId: string, currentStatus: string) => Promise<void>;
@@ -34,6 +37,7 @@ interface PlanDetailDrawerProps {
 
 export function PlanDetailDrawer({
   plan,
+  goals = [],
   open,
   onClose,
   onToggleMilestoneStatus,
@@ -46,6 +50,7 @@ export function PlanDetailDrawer({
   const [addingMilestone, setAddingMilestone] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isEditOpen, setIsEditOpen] = useState(false);
 
   if (!plan) return null;
 
@@ -108,9 +113,14 @@ export function PlanDetailDrawer({
           >
             <Trash2 size={14} className="mr-1.5" /> Delete Plan
           </Button>
-          <Button variant="secondary" size="sm" onClick={onClose}>
-            Close
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button variant="secondary" size="sm" onClick={() => setIsEditOpen(true)}>
+              <Edit2 size={14} className="mr-1.5" /> Edit Plan
+            </Button>
+            <Button variant="secondary" size="sm" onClick={onClose}>
+              Close
+            </Button>
+          </div>
         </div>
       }
     >
@@ -388,6 +398,18 @@ export function PlanDetailDrawer({
           </div>
         </div>
       </div>
+
+      <EditPlanDialog
+        plan={plan}
+        goals={goals}
+        open={isEditOpen}
+        onClose={() => setIsEditOpen(false)}
+        onSave={async (id, dto) => {
+          await updatePlan(id, dto);
+          await queryClient?.invalidateQueries({ queryKey: ['plans-goals'] });
+          await queryClient?.invalidateQueries({ queryKey: ['plans'] });
+        }}
+      />
 
       <ConfirmDialog
         open={confirmDeleteOpen}

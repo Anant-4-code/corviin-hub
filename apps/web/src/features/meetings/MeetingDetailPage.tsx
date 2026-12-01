@@ -33,6 +33,7 @@ import { RescheduleMeetingModal } from './components/RescheduleMeetingModal';
 import { AddActionItemDialog } from './components/AddActionItemDialog';
 import { AddDecisionDialog } from './components/AddDecisionDialog';
 import { AddAgendaTopicDialog } from './components/AddAgendaTopicDialog';
+import { EditMeetingDialog } from './components/EditMeetingDialog';
 
 type DetailTab =
   | 'overview'
@@ -79,6 +80,7 @@ export const MeetingDetailPage: React.FC = () => {
   const [newAttachmentName, setNewAttachmentName] = useState('');
   const [newAttachmentUrl, setNewAttachmentUrl] = useState('');
   const [isAddAttachmentOpen, setIsAddAttachmentOpen] = useState(false);
+  const [isEditOpen, setIsEditOpen] = useState(false);
 
   const {
     data: meeting,
@@ -414,6 +416,14 @@ export const MeetingDetailPage: React.FC = () => {
                 Map
               </a>
             )}
+
+            <button
+              type="button"
+              onClick={() => setIsEditOpen(true)}
+              className="min-h-[40px] px-3.5 py-2 text-xs font-semibold rounded bg-surface-muted text-primary border border-border hover:bg-surface-hover"
+            >
+              Edit
+            </button>
 
             <button
               type="button"
@@ -1296,6 +1306,15 @@ export const MeetingDetailPage: React.FC = () => {
         isOpen={isAddAgendaOpen}
         onClose={() => setIsAddAgendaOpen(false)}
         onSubmit={handleAddAgendaTopic}
+      />
+
+      <EditMeetingDialog
+        meeting={meeting}
+        open={isEditOpen}
+        onClose={() => setIsEditOpen(false)}
+        onSave={async (dto) => {
+          await updateMutation.mutateAsync(dto);
+        }}
       />
 
       <ConfirmDialog

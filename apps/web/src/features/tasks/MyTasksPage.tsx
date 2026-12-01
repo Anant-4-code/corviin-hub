@@ -534,14 +534,11 @@ export function MyTasksPage() {
       <CreateTaskDialog
         open={isCreateOpen}
         onClose={() => setIsCreateOpen(false)}
-        onCreateTask={async (dto) => {
-          await createTask({
-            ...dto,
-            assigneeId: selectedProfileId || dto.assigneeId,
-          });
+        onCreate={async (dto) => {
+          await createTask(dto);
           invalidateTasks();
         }}
-        preselectedAssigneeId={selectedProfileId}
+        initialAssigneeId={selectedProfileId || undefined}
       />
 
       <RescheduleTaskDialog

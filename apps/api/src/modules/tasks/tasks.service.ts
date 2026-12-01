@@ -47,6 +47,7 @@ export class TasksService implements OnModuleInit {
           comments: true,
           attachments: true,
           activity: true,
+          assignees: { include: { profile: true } },
         },
         orderBy: { createdAt: 'desc' },
       });
@@ -60,6 +61,22 @@ export class TasksService implements OnModuleInit {
         priority: row.priority as TaskPriority,
         assigneeId: row.assigneeId,
         assigneeName: row.assigneeName || 'Team Member',
+        assigneeIds:
+          row.assignees?.length
+            ? row.assignees.map((a) => a.profileId)
+            : row.assigneeIds?.length
+              ? row.assigneeIds
+              : row.assigneeId
+                ? [row.assigneeId]
+                : [],
+        assigneeNames:
+          row.assignees?.length
+            ? row.assignees.map((a) => a.profile?.displayName || 'Team Member')
+            : row.assigneeNames?.length
+              ? row.assigneeNames
+              : row.assigneeName
+                ? [row.assigneeName]
+                : [],
         creatorId: row.creatorId,
         creatorName: row.creatorName || 'Acting Profile',
         plannedStart: row.plannedStart?.toISOString(),
@@ -158,6 +175,8 @@ export class TasksService implements OnModuleInit {
         priority: t.priority,
         assigneeId: t.assigneeId,
         assigneeName: t.assigneeName ?? null,
+        assigneeIds: t.assigneeIds ?? (t.assigneeId ? [t.assigneeId] : []),
+        assigneeNames: t.assigneeNames ?? (t.assigneeName ? [t.assigneeName] : []),
         creatorId: t.creatorId,
         creatorName: t.creatorName ?? null,
         plannedStart: t.plannedStart ? new Date(t.plannedStart) : null,
@@ -182,6 +201,8 @@ export class TasksService implements OnModuleInit {
         priority: t.priority,
         assigneeId: t.assigneeId,
         assigneeName: t.assigneeName ?? null,
+        assigneeIds: t.assigneeIds ?? (t.assigneeId ? [t.assigneeId] : []),
+        assigneeNames: t.assigneeNames ?? (t.assigneeName ? [t.assigneeName] : []),
         plannedStart: t.plannedStart ? new Date(t.plannedStart) : null,
         deadline: new Date(t.deadline),
         actualStart: t.actualStart ? new Date(t.actualStart) : null,
@@ -197,6 +218,26 @@ export class TasksService implements OnModuleInit {
         linkedRecordType: t.linkedRecord?.type ?? null,
       },
     });
+
+    await this.prisma.taskAssignee.deleteMany({ where: { taskId: t.id } });
+    const targetProfileIds = Array.from(
+      new Set((t.assigneeIds?.length ? t.assigneeIds : t.assigneeId ? [t.assigneeId] : []).filter(Boolean)),
+    );
+    if (targetProfileIds.length > 0) {
+      const existingProfiles = await this.prisma.profile.findMany({
+        where: { id: { in: targetProfileIds } },
+        select: { id: true },
+      });
+      if (existingProfiles.length > 0) {
+        await this.prisma.taskAssignee.createMany({
+          data: existingProfiles.map((p) => ({
+            taskId: t.id,
+            profileId: p.id,
+          })),
+          skipDuplicates: true,
+        });
+      }
+    }
 
     await this.prisma.taskChecklistItem.deleteMany({ where: { taskId: t.id } });
     if (t.checklist?.length) {
@@ -304,7 +345,7 @@ export class TasksService implements OnModuleInit {
 
     // Filter by acting profile if personal view requested
     if (query.mine) {
-      items = items.filter((t) => t.assigneeId === profileId);
+      items = items.filter((t) => t.assigneeId === profileId || t.assigneeIds?.includes(profileId));
     }
 
     // Tab-based quick filtering
@@ -358,7 +399,7 @@ export class TasksService implements OnModuleInit {
 
     // Assignee filter
     if (query.assigneeId) {
-      items = items.filter((t) => t.assigneeId === query.assigneeId);
+      items = items.filter((t) => t.assigneeId === query.assigneeId || t.assigneeIds?.includes(query.assigneeId!));
     }
 
     // Creator filter
@@ -421,14 +462,36 @@ export class TasksService implements OnModuleInit {
     return task;
   }
 
+  private resolveAssignees(assigneeId?: string, assigneeIds?: string[]) {
+    const rawIds =
+      assigneeIds && assigneeIds.length > 0
+        ? assigneeIds
+        : assigneeId
+          ? [assigneeId]
+          : [];
+    const uniqueIds = Array.from(new Set(rawIds.filter(Boolean)));
+    const names = uniqueIds.map((id) => {
+      const p = this.profilesService.findById(id);
+      return p ? p.displayName : 'Team Member';
+    });
+    return {
+      primaryId: uniqueIds[0] || '',
+      primaryName: names[0] || 'Team Member',
+      assigneeIds: uniqueIds,
+      assigneeNames: names,
+    };
+  }
+
   create(dto: CreateTaskDto, creatorId: string, creatorName: string): TaskItem {
     const workspace = this.workspacesService.findById(dto.workspaceId);
     if (!workspace) {
       throw new NotFoundException(`Workspace "${dto.workspaceId}" not found`);
     }
 
-    const assignee = this.profilesService.findById(dto.assigneeId);
-    const assigneeName = assignee ? assignee.displayName : 'Team Member';
+    const { primaryId, primaryName, assigneeIds, assigneeNames } = this.resolveAssignees(
+      dto.assigneeId,
+      dto.assigneeIds,
+    );
 
     const now = new Date().toISOString();
     const newTask: TaskItem = {
@@ -438,8 +501,10 @@ export class TasksService implements OnModuleInit {
       description: dto.description?.trim(),
       status: TaskStatus.TODO,
       priority: dto.priority || TaskPriority.MEDIUM,
-      assigneeId: dto.assigneeId,
-      assigneeName,
+      assigneeId: primaryId,
+      assigneeName: primaryName,
+      assigneeIds,
+      assigneeNames,
       creatorId,
       creatorName,
       plannedStart: dto.plannedStart,
@@ -481,16 +546,24 @@ export class TasksService implements OnModuleInit {
     if (dto.plannedStart !== undefined) task.plannedStart = dto.plannedStart;
     if (dto.deadline !== undefined) task.deadline = dto.deadline;
 
-    if (dto.assigneeId && dto.assigneeId !== task.assigneeId) {
-      const newAssignee = this.profilesService.findById(dto.assigneeId);
-      task.assigneeId = dto.assigneeId;
-      task.assigneeName = newAssignee ? newAssignee.displayName : 'Team Member';
-      task.activity.unshift({
-        id: `act-${Math.random().toString(36).substring(2, 8)}`,
-        action: `reassigned task to ${task.assigneeName}`,
-        actorName,
-        timestamp: now,
-      });
+    if (dto.assigneeIds !== undefined || (dto.assigneeId && dto.assigneeId !== task.assigneeId)) {
+      const resolved = this.resolveAssignees(dto.assigneeId, dto.assigneeIds);
+      const prevNames = (task.assigneeNames && task.assigneeNames.length > 0 ? task.assigneeNames : [task.assigneeName]).join(', ');
+      const nextNames = resolved.assigneeNames.join(', ');
+      if (resolved.primaryId) {
+        task.assigneeId = resolved.primaryId;
+        task.assigneeName = resolved.primaryName;
+        task.assigneeIds = resolved.assigneeIds;
+        task.assigneeNames = resolved.assigneeNames;
+        if (prevNames !== nextNames) {
+          task.activity.unshift({
+            id: `act-${Math.random().toString(36).substring(2, 8)}`,
+            action: `reassigned task to ${nextNames}`,
+            actorName,
+            timestamp: now,
+          });
+        }
+      }
     }
 
     task.updatedAt = now;
@@ -795,20 +868,22 @@ export class TasksService implements OnModuleInit {
     const now = new Date().toISOString();
 
     if (dto.action === 'reassign') {
-      if (!dto.assigneeId) {
-        throw new BadRequestException('Target assigneeId is required for reassign action.');
+      if (!dto.assigneeId && (!dto.assigneeIds || dto.assigneeIds.length === 0)) {
+        throw new BadRequestException('Target assigneeId or assigneeIds is required for reassign action.');
       }
-      const targetProfile = this.profilesService.findById(dto.assigneeId);
-      const targetName = targetProfile ? targetProfile.displayName : 'Team Member';
+      const resolved = this.resolveAssignees(dto.assigneeId, dto.assigneeIds);
+      const targetNames = resolved.assigneeNames.join(', ');
 
       for (const task of tasksToUpdate) {
-        const oldAssignee = task.assigneeName;
-        task.assigneeId = dto.assigneeId;
-        task.assigneeName = targetName;
+        const oldAssignee = (task.assigneeNames?.length ? task.assigneeNames : [task.assigneeName]).join(', ');
+        task.assigneeId = resolved.primaryId;
+        task.assigneeName = resolved.primaryName;
+        task.assigneeIds = resolved.assigneeIds;
+        task.assigneeNames = resolved.assigneeNames;
         task.updatedAt = now;
         task.activity.unshift({
           id: `act-${Math.random().toString(36).substring(2, 8)}`,
-          action: `reassigned task from ${oldAssignee} to ${targetName}`,
+          action: `reassigned task from ${oldAssignee} to ${targetNames}`,
           actorName,
           timestamp: now,
         });

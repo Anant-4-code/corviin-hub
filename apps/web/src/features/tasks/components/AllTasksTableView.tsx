@@ -300,7 +300,9 @@ export function AllTasksTableView({
                           className="bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300 font-bold"
                         />
                         <span className="font-medium text-ch-text-primary">
-                          {task.assigneeName}
+                          {task.assigneeNames && task.assigneeNames.length > 1
+                            ? task.assigneeNames.join(', ')
+                            : task.assigneeName}
                         </span>
                       </div>
                     ) : (

@@ -21,11 +21,13 @@ import {
   CheckCircle2,
   ExternalLink,
   Trash2,
+  Edit2,
 } from 'lucide-react';
 import { Drawer } from '@/components/ui/Drawer';
 import { ConfirmDialog } from '@/components/ui/Dialog';
 import { Button } from '@/components/ui/Button';
-import { deleteTechRecord } from '@/services/crm';
+import { deleteTechRecord, updateTechRecord } from '@/services/crm';
+import { EditTechRecordDialog } from './EditTechRecordDialog';
 import { useAppStore } from '@/lib/store';
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
@@ -95,6 +97,7 @@ export function TechRecordDetailDrawer({
   const [isAddingNote, setIsAddingNote] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isEditOpen, setIsEditOpen] = useState(false);
 
   if (!isOpen || !record) return null;
 
@@ -150,9 +153,14 @@ export function TechRecordDetailDrawer({
           >
             <Trash2 size={14} className="mr-1.5" /> Delete Record
           </Button>
-          <Button variant="secondary" size="sm" onClick={onClose}>
-            Close
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button variant="secondary" size="sm" onClick={() => setIsEditOpen(true)}>
+              <Edit2 size={14} className="mr-1.5" /> Edit
+            </Button>
+            <Button variant="secondary" size="sm" onClick={onClose}>
+              Close
+            </Button>
+          </div>
         </div>
       }
     >
@@ -837,6 +845,18 @@ export function TechRecordDetailDrawer({
           )}
         </div>
       </div>
+
+      <EditTechRecordDialog
+        record={record}
+        open={isEditOpen}
+        onClose={() => setIsEditOpen(false)}
+        onSave={async (id, dto) => {
+          await updateTechRecord(record.workspaceId || selectedWorkspaceId, id, dto);
+          await queryClient?.invalidateQueries({ queryKey: ['crm'] });
+          await queryClient?.invalidateQueries({ queryKey: ['crm-tech'] });
+          await queryClient?.invalidateQueries({ queryKey: ['dashboard'] });
+        }}
+      />
 
       <ConfirmDialog
         open={confirmDeleteOpen}

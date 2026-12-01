@@ -43,6 +43,7 @@ import { CampaignStageAssetsPanel } from './components/CampaignStageAssetsPanel'
 import { CampaignTasksSection } from './components/CampaignTasksSection';
 import { CampaignActivitySection } from './components/CampaignActivitySection';
 import { AdvanceStageDialog } from './components/AdvanceStageDialog';
+import { EditCampaignDialog } from './components/EditCampaignDialog';
 import { STAGE_META_MAP } from './campaignHelpers';
 
 export function CampaignDetailPage() {
@@ -70,6 +71,7 @@ export function CampaignDetailPage() {
   const [advanceTargetStage, setAdvanceTargetStage] = useState<CampaignStage | null>(null);
   const [archiveConfirmOpen, setArchiveConfirmOpen] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [isEditOpen, setIsEditOpen] = useState(false);
 
   const {
     data: campaign,
@@ -305,6 +307,7 @@ export function CampaignDetailPage() {
             completionDate: new Date().toISOString(),
           });
         }}
+        onEditClick={() => setIsEditOpen(true)}
         onArchiveClick={() => setArchiveConfirmOpen(true)}
         onDeleteClick={() => setDeleteConfirmOpen(true)}
         isBusy={
@@ -431,6 +434,16 @@ export function CampaignDetailPage() {
         description={`Archive "${campaign.title}"? Linked assets remain preserved in Assets & Storage.`}
         confirmLabel="Archive Campaign"
         loading={archiveMutation.isPending}
+      />
+
+      <EditCampaignDialog
+        campaign={campaign}
+        open={isEditOpen}
+        onClose={() => setIsEditOpen(false)}
+        onSave={async (dto) => {
+          await updateMutation.mutateAsync(dto);
+          addToast({ type: 'success', message: 'Campaign updated.' });
+        }}
       />
 
       {/* Delete Campaign Confirmation */}

@@ -93,6 +93,7 @@ export interface CreateGoalDto {
   priority?: TaskPriority;
   metric?: GoalMetric;
   progressMode?: ProgressMode;
+  participantIds?: string[];
 }
 
 export interface UpdateGoalDto {
@@ -106,7 +107,9 @@ export interface UpdateGoalDto {
   metric?: GoalMetric;
   progressPercent?: number;
   progressMode?: ProgressMode;
+  isAtRisk?: boolean;
   riskReason?: string;
+  participantIds?: string[];
 }
 
 export interface CreatePlanDto {
@@ -125,6 +128,7 @@ export interface CreatePlanDto {
   }>;
   resources?: string[];
   risks?: string[];
+  participantIds?: string[];
 }
 
 export interface UpdatePlanDto {
@@ -138,9 +142,11 @@ export interface UpdatePlanDto {
   goalId?: string;
   progressPercent?: number;
   progressMode?: ProgressMode;
+  isAtRisk?: boolean;
   riskReason?: string;
   resources?: string[];
   risks?: string[];
+  participantIds?: string[];
 }
 
 export interface CreateMilestoneDto {
@@ -154,6 +160,7 @@ export interface UpdateMilestoneDto {
   title?: string;
   dueDate?: string;
   description?: string;
+  ownerId?: string;
   status?: MilestoneStatus;
   completedAt?: string;
 }

@@ -98,8 +98,8 @@ export function TaskMobileCard({
           />
 
           {showAssignee && (
-            <span className="text-[11px] font-medium text-ch-text-secondary truncate max-w-[100px]">
-              {task.assigneeName || 'Unassigned'}
+            <span className="text-[11px] font-medium text-ch-text-secondary truncate max-w-[140px]">
+              {(task.assigneeNames && task.assigneeNames.length > 1 ? task.assigneeNames.join(', ') : task.assigneeName) || 'Unassigned'}
             </span>
           )}
         </div>
