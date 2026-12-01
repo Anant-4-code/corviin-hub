@@ -10,10 +10,11 @@ interface BlockTaskDialogProps {
   task: TaskItem | null;
   open: boolean;
   onClose: () => void;
-  onBlock: (id: string, blockerReason: string, expectedResolutionDate?: string) => Promise<void>;
+  onBlock?: (id: string, blockerReason: string, expectedResolutionDate?: string) => Promise<void>;
+  onConfirm?: (id: string, blockerReason: string, expectedResolutionDate?: string) => Promise<void>;
 }
 
-export function BlockTaskDialog({ task, open, onClose, onBlock }: BlockTaskDialogProps) {
+export function BlockTaskDialog({ task, open, onClose, onBlock, onConfirm }: BlockTaskDialogProps) {
   const [blockerReason, setBlockerReason] = useState('');
   const [expectedResolutionDate, setExpectedResolutionDate] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -39,7 +40,9 @@ export function BlockTaskDialog({ task, open, onClose, onBlock }: BlockTaskDialo
     try {
       setSubmitting(true);
       setError('');
-      await onBlock(
+      const submitFn = onBlock || onConfirm;
+      if (!submitFn) throw new Error('Block handler is not configured.');
+      await submitFn(
         task.id,
         blockerReason.trim(),
         expectedResolutionDate ? new Date(expectedResolutionDate).toISOString() : undefined,

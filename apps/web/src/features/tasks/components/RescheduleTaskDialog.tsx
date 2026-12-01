@@ -10,10 +10,11 @@ interface RescheduleTaskDialogProps {
   task: TaskItem | null;
   open: boolean;
   onClose: () => void;
-  onReschedule: (id: string, newDeadline: string, reason: string, newPlannedStart?: string) => Promise<void>;
+  onReschedule?: (id: string, newDeadline: string, reason: string, newPlannedStart?: string) => Promise<void>;
+  onConfirm?: (id: string, newDeadline: string, reason: string, newPlannedStart?: string) => Promise<void>;
 }
 
-export function RescheduleTaskDialog({ task, open, onClose, onReschedule }: RescheduleTaskDialogProps) {
+export function RescheduleTaskDialog({ task, open, onClose, onReschedule, onConfirm }: RescheduleTaskDialogProps) {
   const [newDeadline, setNewDeadline] = useState('');
   const [newPlannedStart, setNewPlannedStart] = useState('');
   const [reason, setReason] = useState('');
@@ -53,7 +54,9 @@ export function RescheduleTaskDialog({ task, open, onClose, onReschedule }: Resc
     try {
       setSubmitting(true);
       setError('');
-      await onReschedule(
+      const submitFn = onReschedule || onConfirm;
+      if (!submitFn) throw new Error('Reschedule handler is not configured.');
+      await submitFn(
         task.id,
         new Date(newDeadline).toISOString(),
         reason.trim(),

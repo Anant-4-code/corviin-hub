@@ -674,21 +674,21 @@ export function AllTasksPage() {
         task={rescheduleTargetTask}
         open={Boolean(rescheduleTargetTask)}
         onClose={() => setRescheduleTargetTask(null)}
-        onConfirm={handleConfirmReschedule}
+        onReschedule={handleConfirmReschedule}
       />
 
       <BlockTaskDialog
         task={blockTargetTask}
         open={Boolean(blockTargetTask)}
         onClose={() => setBlockTargetTask(null)}
-        onConfirm={handleConfirmBlock}
+        onBlock={handleConfirmBlock}
       />
 
       <CompleteTaskDialog
         task={completeTargetTask}
         open={Boolean(completeTargetTask)}
         onClose={() => setCompleteTargetTask(null)}
-        onConfirm={handleConfirmComplete}
+        onComplete={handleConfirmComplete}
       />
     </div>
   );

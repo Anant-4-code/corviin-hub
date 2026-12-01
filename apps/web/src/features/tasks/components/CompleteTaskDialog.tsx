@@ -10,10 +10,11 @@ interface CompleteTaskDialogProps {
   task: TaskItem | null;
   open: boolean;
   onClose: () => void;
-  onComplete: (id: string, completionNote?: string) => Promise<void>;
+  onComplete?: (id: string, completionNote?: string) => Promise<void>;
+  onConfirm?: (id: string, completionNote?: string) => Promise<void>;
 }
 
-export function CompleteTaskDialog({ task, open, onClose, onComplete }: CompleteTaskDialogProps) {
+export function CompleteTaskDialog({ task, open, onClose, onComplete, onConfirm }: CompleteTaskDialogProps) {
   const [completionNote, setCompletionNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -34,7 +35,9 @@ export function CompleteTaskDialog({ task, open, onClose, onComplete }: Complete
     try {
       setSubmitting(true);
       setError('');
-      await onComplete(task.id, completionNote.trim() || undefined);
+      const submitFn = onComplete || onConfirm;
+      if (!submitFn) throw new Error('Complete handler is not configured.');
+      await submitFn(task.id, completionNote.trim() || undefined);
       onClose();
     } catch (err: any) {
       setError(err?.message || 'Failed to complete task.');
